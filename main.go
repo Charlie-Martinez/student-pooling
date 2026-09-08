@@ -5,48 +5,83 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"os"
 
 	firebase "firebase.google.com/go"
+	rtdb "firebase.google.com/go/db"
 	"github.com/gorilla/mux"
 	"google.golang.org/api/option"
 )
 
-const (
-	firebaseConfigFile = "./config.json"
-	firebaseDBURL      = "firebase-database-url" // Replace with our Firebase Realtime Database URL
-)
+const defaultFirebaseConfigFile = "./config.json"
 
 var (
 	ctx context.Context
 	app *firebase.App
+	db  *rtdb.Client
 )
 
 func main() {
-	// Initialize Firebase
 	ctx = context.Background()
+
+	if err := initFirebase(); err != nil {
+		log.Printf("Firebase database not initialized: %v", err)
+		log.Println("Server started in configuration-pending mode. Set FIREBASE_DB_URL and a valid Firebase service account file to enable database-backed endpoints.")
+	}
+
+	router := mux.NewRouter()
+	api := router.PathPrefix("/api").Subrouter()
+
+	api.HandleFunc("/health", healthHandler).Methods("GET")
+	api.HandleFunc("/users", getUsersHandler).Methods("GET")
+	api.HandleFunc("/users/{userID}", getUserHandler).Methods("GET")
+	api.HandleFunc("/users", createUserHandler).Methods("POST")
+	api.HandleFunc("/users/{userID}", updateUserHandler).Methods("PUT")
+	api.HandleFunc("/messages", createMessageHandler).Methods("POST")
+	api.HandleFunc("/messages/{userA}/{userB}", getMessagesHandler).Methods("GET")
+
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "8080"
+	}
+
+	fmt.Printf("Server is running on port %s...\n", port)
+	log.Fatal(http.ListenAndServe(":"+port, router))
+}
+
+func initFirebase() error {
+	firebaseConfigFile := os.Getenv("FIREBASE_SERVICE_ACCOUNT_FILE")
+	if firebaseConfigFile == "" {
+		firebaseConfigFile = defaultFirebaseConfigFile
+	}
+
+	firebaseDBURL := os.Getenv("FIREBASE_DB_URL")
+	if firebaseDBURL == "" {
+		return fmt.Errorf("FIREBASE_DB_URL is not set")
+	}
+
+	info, err := os.Stat(firebaseConfigFile)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return fmt.Errorf("service account file %s does not exist", firebaseConfigFile)
+		}
+		return fmt.Errorf("failed to access service account file %s: %w", firebaseConfigFile, err)
+	}
+
+	if info.Size() == 0 {
+		return fmt.Errorf("service account file %s is empty", firebaseConfigFile)
+	}
+
 	opt := option.WithCredentialsFile(firebaseConfigFile)
 	app, err := firebase.NewApp(ctx, nil, opt)
 	if err != nil {
-		log.Fatalf("Firebase initialization error: %v\n", err)
+		return fmt.Errorf("Firebase initialization error: %w", err)
 	}
 
-	// Initialize Firestore
-	client, err := app.DatabaseWithURL(ctx, firebaseDBURL)
+	db, err = app.DatabaseWithURL(ctx, firebaseDBURL)
 	if err != nil {
-		log.Fatalf("Firestore initialization error: %v\n", err)
+		return fmt.Errorf("Realtime Database initialization error: %w", err)
 	}
 
-	// Initialize the Router
-	router := mux.NewRouter()
-
-	// Define API routes (e.g., /api/groups)
-	router.HandleFunc("/api/groups", getGroups).Methods("GET")
-
-	// Start the API server
-	port := ":8080"
-	fmt.Printf("Server is running on port %s...\n", port)
-	log.Fatal(http.ListenAndServe(port, router))
-	fmt.Printf("client: %v\n", client) // placeholder to clear the client not used error
+	return nil
 }
-
-// Define API handlers (getGroups, getGroup, createGroup, updateGroup, deleteGroup)
