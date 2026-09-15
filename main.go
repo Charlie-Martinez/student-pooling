@@ -13,7 +13,7 @@ import (
 	"google.golang.org/api/option"
 )
 
-const defaultFirebaseConfigFile = "./config.json"
+const defaultFirebaseConfigFile = "studentpoolingtest-firebase-adminsdk-fbsvc-b641c4f56f.json"
 
 var (
 	ctx context.Context
