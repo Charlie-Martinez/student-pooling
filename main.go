@@ -13,7 +13,7 @@ import (
 	"google.golang.org/api/option"
 )
 
-const defaultFirebaseConfigFile = "studentpoolingtest-firebase-adminsdk-fbsvc-b641c4f56f.json"
+const defaultFirebaseConfigFile = "firedb_config.json"
 const defaultFirebaseDBURL = "https://studentpoolingtest-default-rtdb.firebaseio.com/"
 
 var (
