@@ -10,7 +10,7 @@ Early development. Mobile app not started yet.
 Requires Go 1.26+ and the Firebase service account JSON in the project root
  
 ```bash
-git clone https://github.com/<owner>/Student_Pooling.git
+git clone https://github.com/Software-Development-Capstone/Student_Pooling.git
 cd Student_Pooling
 go mod download
 go run .
