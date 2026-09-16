@@ -14,6 +14,7 @@ import (
 )
 
 const defaultFirebaseConfigFile = "studentpoolingtest-firebase-adminsdk-fbsvc-b641c4f56f.json"
+const defaultFirebaseDBURL = "https://studentpoolingtest-default-rtdb.firebaseio.com/"
 
 var (
 	ctx context.Context
@@ -57,7 +58,7 @@ func initFirebase() error {
 
 	firebaseDBURL := os.Getenv("FIREBASE_DB_URL")
 	if firebaseDBURL == "" {
-		return fmt.Errorf("FIREBASE_DB_URL is not set")
+		firebaseDBURL = defaultFirebaseDBURL
 	}
 
 	info, err := os.Stat(firebaseConfigFile)
