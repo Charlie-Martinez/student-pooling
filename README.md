@@ -51,10 +51,13 @@ A user generally looks like:
 
 ```json
 {
+  "id": 12345,
   "firstName": "John",
   "lastName": "Doe",
   "email": "john@charlotte.edu",
   "homeAddress": "123 Main St",
+  "city": "Charlotte",
+  "state": "NC",
   "hasCar": true
 }
 ```
