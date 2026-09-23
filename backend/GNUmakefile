@@ -7,9 +7,9 @@ init:
 	go mod tidy
 	@echo "Initialization complete!"
 run:
-	go run .
+	go run ./src
 test:
 	go test ./...
 
 build:
-	go build -o .\bin\Student_Pooling.exe .
+	go build -o .\bin\Student_Pooling.exe ./src

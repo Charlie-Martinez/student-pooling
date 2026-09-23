@@ -8,13 +8,14 @@ Early development. Mobile app not started yet.
 
 ## Setup
 
-Requires Go 1.26+ and the Firebase service account JSON in the project root
+Requires Go 1.26+ and the Firebase service account JSON in `backend/`
 
 ```bash
 git clone https://github.com/Software-Development-Capstone/Student_Pooling.git
 cd Student_Pooling
+cd backend
 go mod download
-go run .
+go run ./src
 ```
 
 You should see `Server is running on port 8080...`
@@ -28,7 +29,7 @@ All optional since each falls back to a default anyways.
 
 | Variable | Default |
 | --- | --- |
-| `FIREBASE_SERVICE_ACCOUNT_FILE` | the service account JSON in the root |
+| `FIREBASE_SERVICE_ACCOUNT_FILE` | `firedb_config.json` in `backend/` |
 | `FIREBASE_DB_URL` | the project's RTDB URL |
 | `PORT` | `8080` |
 
