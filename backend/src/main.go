@@ -31,6 +31,7 @@ func main() {
 	}
 
 	router := mux.NewRouter()
+	router.Use(addCORS)
 	api := router.PathPrefix("/api").Subrouter()
 
 	api.HandleFunc("/health", healthHandler).Methods("GET")
@@ -85,4 +86,23 @@ func initFirebase() error {
 	}
 
 	return nil
+}
+
+// addCORS is to let web version access the backend. Server runs on 8080 and app runs on 8081 
+// so it blocks requests since they're technically different apps
+func addCORS(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// The "*" below lets any website call this API which works for now, but should
+		// be changed when the app get fleshed out some more
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+
+		if r.Method == "OPTIONS" {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	})
 }
