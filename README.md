@@ -2,13 +2,14 @@
 
 A carpooling Mobile App for University Students
 
-Early development. Mobile app not started yet.
+Early development.
 
 **Stack:** Go + Firebase + React Native (Expo)
 
 ## Setup
 
-Requires Go 1.26+ and the Firebase service account JSON in `backend/`
+Requires Go 1.26+, Node.js, and the Firebase service account JSON
+(`firedb_config.json`, ask Lew) in `backend/`
 
 ```bash
 git clone https://github.com/Software-Development-Capstone/Student_Pooling.git
@@ -22,6 +23,16 @@ You should see `Server is running on port 8080...`
 
 If Firebase fails to connect, the server still starts but database endpoints
 return `503`. The log line above the startup message says why.
+
+Then open a second terminal (leave the first one running) and start the app:
+
+```bash
+cd frontend
+npm install
+npx expo start
+```
+
+Type `w` to open the app in your browser.
 
 ## Configuration
 
@@ -51,13 +62,11 @@ A user generally looks like:
 
 ```json
 {
-  "id": 12345,
+  "id": "12345",
   "firstName": "John",
   "lastName": "Doe",
   "email": "john@charlotte.edu",
   "homeAddress": "123 Main St",
-  "city": "Charlotte",
-  "state": "NC",
   "hasCar": true
 }
 ```
