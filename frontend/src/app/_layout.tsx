@@ -1,4 +1,4 @@
-import { Feather } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
@@ -25,12 +25,19 @@ export default function TabLayout() {
             backgroundColor: colors.white,
             borderTopColor: colors.border,
           },
-        }}>
+        }}
+      >
         <Tabs.Screen
           name="index"
           options={{
             title: 'Home',
-            tabBarIcon: ({ color }) => <Feather name="home" size={22} color={color} />,
+            tabBarIcon: ({ color, focused }) => (
+              <Ionicons
+                name={focused ? 'home' : 'home-outline'}
+                size={22}
+                color={color}
+              />
+            ),
           }}
         />
 
@@ -38,7 +45,13 @@ export default function TabLayout() {
           name="find-ride"
           options={{
             title: 'Find Ride',
-            tabBarIcon: ({ color }) => <Feather name="search" size={22} color={color} />,
+            tabBarIcon: ({ color, focused }) => (
+              <Ionicons
+                name={focused ? 'search' : 'search-outline'}
+                size={22}
+                color={color}
+              />
+            ),
           }}
         />
 
@@ -46,7 +59,13 @@ export default function TabLayout() {
           name="offer-ride"
           options={{
             title: 'Offer Ride',
-            tabBarIcon: ({ color }) => <Feather name="plus-circle" size={22} color={color} />,
+            tabBarIcon: ({ color, focused }) => (
+              <Ionicons
+                name={focused ? 'close-circle' : 'close-circle-outline'}
+                size={22}
+                color={color}
+              />
+            ),
           }}
         />
 
@@ -54,7 +73,13 @@ export default function TabLayout() {
           name="messages"
           options={{
             title: 'Messages',
-            tabBarIcon: ({ color }) => <Feather name="message-circle" size={22} color={color} />,
+            tabBarIcon: ({ color, focused }) => (
+              <Ionicons
+                name={focused ? 'chatbubble' : 'chatbubble-outline'}
+                size={22}
+                color={color}
+              />
+            ),
           }}
         />
 
@@ -62,7 +87,13 @@ export default function TabLayout() {
           name="profile"
           options={{
             title: 'Profile',
-            tabBarIcon: ({ color }) => <Feather name="user" size={22} color={color} />,
+            tabBarIcon: ({ color, focused }) => (
+              <Ionicons
+                name={focused ? 'person' : 'person-outline'}
+                size={22}
+                color={color}
+              />
+            ),
           }}
         />
       </Tabs>
