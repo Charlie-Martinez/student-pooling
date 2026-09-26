@@ -1,1 +1,3 @@
 firedb_config.json
+# The same key under the name Firebase gives it when you download one, just in case
+*firebase-adminsdk*.json
