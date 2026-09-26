@@ -1,0 +1,4 @@
+# Git stores text files with Unix line endings (LF) and converts them to
+# your computer's style when you check out. This way nobody's commit shows
+# every line of a file as changed just because of Windows vs Mac line endings.
+* text=auto
