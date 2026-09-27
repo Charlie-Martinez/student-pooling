@@ -34,31 +34,49 @@ func healthHandler(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
-func getUsersHandler(w http.ResponseWriter, r *http.Request) {
+// getMyUserHandler returns the signed in person's profile. The app calls this
+// right after login (see "How login works" in README.md). A 404 means they
+// have a login but haven't filled in their profile yet so the app shows the
+// create-profile form.
+func getMyUserHandler(w http.ResponseWriter, r *http.Request) {
 	if db == nil {
 		writeError(w, http.StatusServiceUnavailable, "Firebase database is not configured yet. Set FIREBASE_DB_URL and a valid service account file first.")
 		return
 	}
 
-	usersRef := db.NewRef("users")
-
-	var users map[string]User
-	if err := usersRef.Get(ctx, &users); err != nil {
-		writeError(w, http.StatusInternalServerError, "Failed to load users")
+	// Must be signed in. This also tells us who's asking (see auth.go).
+	userID, _, err := getSignedInUser(r)
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, err.Error())
 		return
 	}
 
-	result := make([]User, 0, len(users))
-	for _, user := range users {
-		result = append(result, user)
+	userRef := db.NewRef("users").Child(userID)
+
+	var user User
+	if err := userRef.Get(ctx, &user); err != nil {
+		writeError(w, http.StatusInternalServerError, "Failed to load user")
+		return
 	}
 
-	writeJSON(w, http.StatusOK, result)
+	if user.ID == "" {
+		writeError(w, http.StatusNotFound, "Profile not created yet")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, user)
 }
 
 func getUserHandler(w http.ResponseWriter, r *http.Request) {
 	if db == nil {
 		writeError(w, http.StatusServiceUnavailable, "Firebase database is not configured yet. Set FIREBASE_DB_URL and a valid service account file first.")
+		return
+	}
+
+	// Must be signed in (see auth.go).
+	_, _, err := getSignedInUser(r)
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, err.Error())
 		return
 	}
 
@@ -90,19 +108,26 @@ func createUserHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Must be signed in. This also tells us who's asking (see auth.go).
+	userID, email, err := getSignedInUser(r)
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, err.Error())
+		return
+	}
+
 	var user User
 	if err := decodeJSON(w, r, &user); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
+	// The ID and email come from the login token, not the request body
+	user.ID = userID
+	user.Email = email
+
 	if err := validateUser(&user); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
-	}
-
-	if user.ID == "" {
-		user.ID = uuid.NewString()
 	}
 
 	userRef := db.NewRef("users").Child(user.ID)
@@ -120,9 +145,10 @@ func updateUserHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	userID := mux.Vars(r)["userID"]
-	if strings.TrimSpace(userID) == "" {
-		writeError(w, http.StatusBadRequest, "User ID is required")
+	// Must be signed in. This also tells us who's asking (see auth.go).
+	userID, email, err := getSignedInUser(r)
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, err.Error())
 		return
 	}
 
@@ -131,6 +157,9 @@ func updateUserHandler(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+
+	// The email always comes from the login token, not the request body.
+	user.Email = email
 
 	if err := validateUser(&user); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -153,11 +182,21 @@ func createMessageHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Must be signed in. This also tells us who's asking (see auth.go).
+	userID, _, err := getSignedInUser(r)
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, err.Error())
+		return
+	}
+
 	var message Message
 	if err := decodeJSON(w, r, &message); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+
+	// The sender is whoever is signed in.
+	message.SenderID = userID
 
 	if err := validateMessage(&message); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -186,12 +225,25 @@ func getMessagesHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Must be signed in. This also tells us who's asking (see auth.go).
+	userID, _, err := getSignedInUser(r)
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, err.Error())
+		return
+	}
+
 	vars := mux.Vars(r)
 	userA := strings.TrimSpace(vars["userA"])
 	userB := strings.TrimSpace(vars["userB"])
 
 	if userA == "" || userB == "" {
 		writeError(w, http.StatusBadRequest, "Both user IDs are required")
+		return
+	}
+
+	// Makes sure you can only read conversations you're part of.
+	if userID != userA && userID != userB {
+		writeError(w, http.StatusForbidden, "You can only read your own conversations")
 		return
 	}
 
