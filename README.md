@@ -87,7 +87,8 @@ below).
 
 By default the server runs in **dev mode**, so you can test endpoints without logging in:
 
-- No `Authorization` header: you act as a test user called `dev-user`.
+- No `Authorization` header: you act as the demo user already in the database
+  (`defaultDevUserID` in `backend/src/auth.go`). This is what the app uses for now.
 - `Authorization: Dev alice`: you act as a test user called `alice`. Use
   different names to test with more than one person.
 - Real login tokens from the app still work the same as always.
@@ -144,5 +145,5 @@ the login. Message IDs and timestamps are auto generated.
 
 ```bash
 curl http://localhost:8080/api/health
-curl http://localhost:8080/api/users/me   # in dev mode: "Profile not created yet" for dev-user
+curl http://localhost:8080/api/users/me   # in dev mode: the demo user's profile
 ```
