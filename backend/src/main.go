@@ -8,6 +8,7 @@ import (
 	"os"
 
 	firebase "firebase.google.com/go"
+	"firebase.google.com/go/auth"
 	rtdb "firebase.google.com/go/db"
 	"github.com/gorilla/mux"
 	"google.golang.org/api/option"
@@ -22,6 +23,9 @@ var (
 	db  *rtdb.Client
 )
 
+// authClient checks the login tokens the app sends which is set up in initFirebase.
+var authClient *auth.Client
+
 func main() {
 	ctx = context.Background()
 
@@ -35,10 +39,11 @@ func main() {
 	api := router.PathPrefix("/api").Subrouter()
 
 	api.HandleFunc("/health", healthHandler).Methods("GET")
-	api.HandleFunc("/users", getUsersHandler).Methods("GET")
+	// "/users/me" has to come before "/users/{userID}" or mux reads "me" as a user ID
+	api.HandleFunc("/users/me", getMyUserHandler).Methods("GET")
+	api.HandleFunc("/users/me", updateUserHandler).Methods("PUT")
 	api.HandleFunc("/users/{userID}", getUserHandler).Methods("GET")
 	api.HandleFunc("/users", createUserHandler).Methods("POST")
-	api.HandleFunc("/users/{userID}", updateUserHandler).Methods("PUT")
 	api.HandleFunc("/messages", createMessageHandler).Methods("POST")
 	api.HandleFunc("/messages/{userA}/{userB}", getMessagesHandler).Methods("GET")
 
@@ -75,7 +80,7 @@ func initFirebase() error {
 	}
 
 	opt := option.WithCredentialsFile(firebaseConfigFile)
-	app, err := firebase.NewApp(ctx, nil, opt)
+	app, err = firebase.NewApp(ctx, nil, opt)
 	if err != nil {
 		return fmt.Errorf("Firebase initialization error: %w", err)
 	}
@@ -83,6 +88,12 @@ func initFirebase() error {
 	db, err = app.DatabaseWithURL(ctx, firebaseDBURL)
 	if err != nil {
 		return fmt.Errorf("Realtime Database initialization error: %w", err)
+	}
+
+	// authClient is what checks login tokens. See getSignedInUser in auth.go.
+	authClient, err = app.Auth(ctx)
+	if err != nil {
+		return fmt.Errorf("Firebase Auth initialization error: %w", err)
 	}
 
 	return nil
@@ -96,7 +107,8 @@ func addCORS(next http.Handler) http.Handler {
 		// be changed when the app get fleshed out some more
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+		// Authorization is the header the app uses to send its login token
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
 
 		if r.Method == "OPTIONS" {
 			w.WriteHeader(http.StatusOK)
