@@ -57,8 +57,8 @@ Each person has two records which are linked by the ID Firebase gives their acco
 
 Step by step:
 
-1. **Sign up.** The app creates the Firebase account and asks Firebase to email
-   a verification link. Clicking it proves the person owns that email.
+1. **Sign up.** The app creates the Firebase account with a `charlotte.edu` or
+   `uncc.edu` email and a password.
 2. **Log in.** The app sends the email and password to Firebase. If they match
    Firebase gives the app a **login token** which is a signed pass that says who the
    person is. If they don't match, there's no token and the app shows an error.
@@ -67,7 +67,7 @@ Step by step:
 4. **Check the token.** The server runs `getSignedInUser` (`backend/src/auth.go`):
    - Is the token real? Firebase signs every token, so we verify it.
    - Is the person allowed in? The facts inside the token (called **claims**)
-     must show a `charlotte.edu` or `uncc.edu` email that's been verified.
+     must show a `charlotte.edu` or `uncc.edu` email.
 5. **Load the profile.** The app calls `GET /users/me`. The server takes the ID
    from the token and reads `users/{uid}` from the database.
    - No profile yet gives `404` and the app shows a form and sends it to `POST /users`.
@@ -82,6 +82,15 @@ Step by step:
 The server never trusts an ID or email sent in a request body, because anyone
 can send a request. It only trusts what's inside the token (except in dev mode,
 below).
+
+### Known limitations
+
+-  **Emails aren't verified.** Normally on sign up Firebase handles sending a "verify email"
+   link to the signed up email, but it does this using a firebase email which UNCC seems
+   to be blocking. I tried making a new noreply.studentpooling@gmail.com email, but it 
+   also failed which I suspect UNCC blocked since it was a brand new email.
+   The app checks that an email ends in `charlotte.edu` or `uncc.edu`, but doesn't do 
+   the verification link check thing.
 
 ### Testing without logging in
 
