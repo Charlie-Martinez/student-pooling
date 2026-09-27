@@ -2,20 +2,15 @@ import { Stack, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 
-import { colors } from '@/constants/colors';
-import { UserProvider } from '@/lib/user-context';
-
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   // Hide the splash screen once the app is ready.
+  let isAuth = true; // Todo: link up auth cred from backend
+  const router = useRouter();
+
   useEffect(() => {
     SplashScreen.hideAsync().catch(() => {});
-  }, []);
-
-  let isAuth = false; //
-  const router = useRouter();
-  useEffect(() => {
     if (!isAuth) {
       router.replace('/(auth)/login');
     } else {
