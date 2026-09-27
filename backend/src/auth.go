@@ -84,9 +84,15 @@ func getSignedInUser(r *http.Request) (string, string, error) {
 	return token.UID, email, nil
 }
 
+// defaultDevUserID is who a request with no login token acts as in dev mode.
+// It's the demo user already in our database, so the app shows a real profile
+// until the login screens exist. Find the ID in the Firebase console under
+// Realtime Database > Data > users.
+const defaultDevUserID = "305609ab-7ec5-40bc-9013-dbf4e2251d5a"
+
 // getDevUser picks the made up test user for a request in dev mode:
 //
-//	no Authorization header    -> acts as "dev-user"
+//	no Authorization header    -> acts as the demo user (defaultDevUserID)
 //	Authorization: Dev alice   -> acts as "alice"
 //
 // The email is made up too (alice@charlotte.edu), so it passes the same school
@@ -95,7 +101,7 @@ func getSignedInUser(r *http.Request) (string, string, error) {
 func getDevUser(header string) (string, string, error) {
 	userID := strings.TrimSpace(strings.TrimPrefix(header, "Dev "))
 	if userID == "" {
-		userID = "dev-user"
+		userID = defaultDevUserID
 	}
 
 	return userID, userID + "@charlotte.edu", nil
