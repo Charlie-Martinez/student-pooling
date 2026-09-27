@@ -3,8 +3,13 @@ package main
 import (
 	"errors"
 	"net/http"
+	"os"
 	"strings"
 )
+
+// requireLogin is false (dev mode) unless the server is started with
+// REQUIRE_LOGIN=true. See "Testing without logging in" in README.md.
+var requireLogin = os.Getenv("REQUIRE_LOGIN") == "true"
 
 // getSignedInUser figures out who sent a request and whether they're allowed
 // to use the app. It returns their user ID and email. Every endpoint except
@@ -25,6 +30,9 @@ import (
 //     fails. This is the actual login check.
 //  2. Is this person allowed in? The email in the token has to be a school
 //     email, and its owner has to have clicked the link Firebase emailed them.
+//
+// Dev mode (the default): a request without a real login token acts as a made up test 
+// user instead so we can test without logging in. See getDevUser at the bottom of this file.
 func getSignedInUser(r *http.Request) (string, string, error) {
 	// authClient is set up in initFirebase (main.go) so if Firebase didn't
 	// start then there's nothing to check tokens with.
@@ -34,6 +42,12 @@ func getSignedInUser(r *http.Request) (string, string, error) {
 
 	// First we need to take the token out of the "Authorization: Bearer <token>" header.
 	header := r.Header.Get("Authorization")
+
+	// Dev mode: no real login token means we use a made-up test user instead.
+	if !requireLogin && !strings.HasPrefix(header, "Bearer ") {
+		return getDevUser(header)
+	}
+
 	if !strings.HasPrefix(header, "Bearer ") {
 		return "", "", errors.New("no login token was sent")
 	}
@@ -68,4 +82,21 @@ func getSignedInUser(r *http.Request) (string, string, error) {
 	}
 
 	return token.UID, email, nil
+}
+
+// getDevUser picks the made up test user for a request in dev mode:
+//
+//	no Authorization header    -> acts as "dev-user"
+//	Authorization: Dev alice   -> acts as "alice"
+//
+// The email is made up too (alice@charlotte.edu), so it passes the same school
+// email rule a real user's would. It returns an error like getSignedInUser
+// does, but never actually has one.
+func getDevUser(header string) (string, string, error) {
+	userID := strings.TrimSpace(strings.TrimPrefix(header, "Dev "))
+	if userID == "" {
+		userID = "dev-user"
+	}
+
+	return userID, userID + "@charlotte.edu", nil
 }

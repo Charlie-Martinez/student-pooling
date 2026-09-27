@@ -43,6 +43,7 @@ All optional since each falls back to a default anyways.
 | `FIREBASE_SERVICE_ACCOUNT_FILE` | `firedb_config.json` in `backend/` |
 | `FIREBASE_DB_URL` | the project's RTDB URL |
 | `PORT` | `8080` |
+| `REQUIRE_LOGIN` | off, which means dev mode (see [Testing without logging in](#testing-without-logging-in)) |
 
 ## How login works
 
@@ -79,12 +80,38 @@ Step by step:
    screen.
 
 The server never trusts an ID or email sent in a request body, because anyone
-can send a request. It only trusts what's inside the token.
+can send a request. It only trusts what's inside the token (except in dev mode,
+below).
+
+### Testing without logging in
+
+By default the server runs in **dev mode**, so you can test endpoints without logging in:
+
+- No `Authorization` header: you act as a test user called `dev-user`.
+- `Authorization: Dev alice`: you act as a test user called `alice`. Use
+  different names to test with more than one person.
+- Real login tokens from the app still work the same as always.
+
+```bash
+curl.exe -H "Authorization: Dev alice" http://localhost:8080/api/users/me
+```
+
+To require real logins, start the server with `REQUIRE_LOGIN` set to `true`.
+In PowerShell (it lasts until you close that terminal):
+
+```powershell
+$env:REQUIRE_LOGIN="true"
+go run ./src
+```
+
+When the server starts, it prints which mode it's in. Dev mode will need to be removed if
+we ever deploy or anyone could act as any user.
 
 ## Endpoints
 
 All prefixed with `/api`, JSON in and out. More endpoints to come.
-Everything except `/health` needs a login token (`Authorization: Bearer <token>`).
+Everything except `/health` needs a login token (`Authorization: Bearer <token>`),
+unless the server is in dev mode (which it is by default).
 See [How login works] above.
 
 GET    /health
@@ -117,5 +144,5 @@ the login. Message IDs and timestamps are auto generated.
 
 ```bash
 curl http://localhost:8080/api/health
-curl http://localhost:8080/api/users/me   # error until you send a login token
+curl http://localhost:8080/api/users/me   # in dev mode: "Profile not created yet" for dev-user
 ```

@@ -34,6 +34,14 @@ func main() {
 		log.Println("Server started in configuration-pending mode. Set FIREBASE_DB_URL and a valid Firebase service account file to enable database-backed endpoints.")
 	}
 
+	// This is a little dev mode so we can test the backend without logging in. See "Testing without logging in" in README.md.
+	// Say which login mode the server is in (see requireLogin in auth.go).
+	if requireLogin {
+		log.Println("Real logins required (REQUIRE_LOGIN=true).")
+	} else {
+		log.Println("Dev mode: requests without a login token act as a test user. Set REQUIRE_LOGIN=true to require real logins.")
+	}
+
 	router := mux.NewRouter()
 	router.Use(addCORS)
 	api := router.PathPrefix("/api").Subrouter()
