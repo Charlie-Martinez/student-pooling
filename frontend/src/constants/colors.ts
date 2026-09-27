@@ -10,4 +10,5 @@ export const colors = {
   border: '#E2E8E5',     // card outlines
   text: '#111111',       // main text
   textLight: '#555F5C',  // secondary text
+  red: '#B3261E',        // error messages and log out
 };
