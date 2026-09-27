@@ -29,7 +29,8 @@ var requireLogin = os.Getenv("REQUIRE_LOGIN") == "true"
 //  1. Is the token real? Firebase signs every token, so a fake or edited one
 //     fails. This is the actual login check.
 //  2. Is this person allowed in? The email in the token has to be a school
-//     email, and its owner has to have clicked the link Firebase emailed them.
+//     email. I decided to scrap email verification links, because
+//     the school's email filter seems to blocks Firebase's emails.
 //
 // Dev mode (the default): a request without a real login token acts as a made up test 
 // user instead so we can test without logging in. See getDevUser at the bottom of this file.
@@ -65,20 +66,13 @@ func getSignedInUser(r *http.Request) (string, string, error) {
 	// token.UID and the other facts in token.Claims which is a lookup table of
 	// name -> value.
 	//
-	// If a fact is missing we get "" or false and the checks below fail.
+	// If the email is missing we get "" and the check below fails.
 	email, _ := token.Claims["email"].(string)
-	verified, _ := token.Claims["email_verified"].(bool)
 
 	// Firebase lets anyone sign up with any email so we need to only allow school ones.
 	email = strings.ToLower(email)
 	if !strings.HasSuffix(email, "@charlotte.edu") && !strings.HasSuffix(email, "@uncc.edu") {
 		return "", "", errors.New("only charlotte.edu and uncc.edu emails can use the app")
-	}
-
-	// Firebase actually handles verifying emails for us so here the verified means the person 
-	// clicked the link Firebase emailed them which proves they own that inbox.
-	if !verified {
-		return "", "", errors.New("email has not been verified yet")
 	}
 
 	return token.UID, email, nil
