@@ -62,7 +62,9 @@ export default function ProfileScreen() {
           <Text style={styles.value}>{user.hasCar ? 'Driver' : 'Rider'}</Text>
         </View>
 
-        <Text style={styles.footnote}>Editing your profile is coming soon.</Text>
+        <Text style={styles.footnote}>
+          Editing your profile is coming soon.
+        </Text>
       </ScrollView>
     </SafeAreaView>
   );
