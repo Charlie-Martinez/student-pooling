@@ -31,7 +31,9 @@ export function UserProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<UserState>(startingState);
 
   useEffect(() => {
-    fetch(API_URL + '/users')
+    // There's no login screen yet, so this asks for "me" without a login token.
+    // The server's dev mode answers with the demo user (see getDevUser in auth.go).
+    fetch(API_URL + '/users/me')
       .then((response) => {
         // fetch only fails on network problems so a 500 or 503 still lands
         // here looking like success. Check the status ourselves.
@@ -40,25 +42,17 @@ export function UserProvider({ children }: { children: ReactNode }) {
         }
         return response.json();
       })
-      .then((users: User[]) => {
-        // No login yet, so the first user in the list is "me".
-        // The list can come back empty, so check before reading from it.
-        const me = users.length > 0 ? users[0] : null;
-
-        if (me === null) {
-          console.log('The API returned no users.');
-        }
-
+      .then((me: User) => {
         setState({
           user: me,
-          others: users.slice(1),
+          others: [], // the server no longer lists everyone, so Messages shows its empty state
           loading: false,
-          error: me === null ? 'Something went wrong. Please try again.' : '',
+          error: '',
         });
       })
       .catch(() => {
         // Users see a plain message. The detail goes to the console so we can still debug it.
-        console.log('Failed to load users from', API_URL);
+        console.log('Failed to load /users/me from', API_URL);
 
         setState({
           user: null,
