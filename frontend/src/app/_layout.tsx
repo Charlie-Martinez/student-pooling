@@ -6,7 +6,7 @@ SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   // Hide the splash screen once the app is ready.
-  let isAuth = true; // Todo: link up auth cred from backend
+  let isAuth = true; // TODO: link up auth cred from backend
   const router = useRouter();
 
   useEffect(() => {
@@ -20,8 +20,8 @@ export default function RootLayout() {
 
   return (
     <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="/(tabs)" />
-      <Stack.Screen name="/(auth)" />
+      <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="(auth)" />
     </Stack>
   );
 }
