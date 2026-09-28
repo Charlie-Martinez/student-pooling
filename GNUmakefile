@@ -2,7 +2,7 @@
 ifeq ($(OS),Windows_NT)
 	START_CMD = powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start.ps1
 else
-	START_CMD = sh scripts/start.sh
+	START_CMD = bash scripts/start.sh
 endif
 
 .PHONY: build backend-build frontend-build frontend-check-login start
