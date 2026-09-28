@@ -48,7 +48,11 @@ func main() {
 
 	api.HandleFunc("/health", healthHandler).Methods("GET")
 	// "/users/me" has to come before "/users/{userID}" or mux reads "me" as a user ID
-	api.HandleFunc("/users/me", getUserHandler).Methods("GET")
+
+	// START TESTING: This is a temporary endpoint to let the app know if the server is in dev mode or not. The app uses this to decide whether to show the login screen or skip it.
+	api.HandleFunc("/users/me", getMyUserHandler).Methods("GET")
+	// END TESTING
+
 	api.HandleFunc("/users/me", updateUserHandler).Methods("PUT")
 	api.HandleFunc("/users/{userID}", getUserHandler).Methods("GET")
 	api.HandleFunc("/users", createUserHandler).Methods("POST")

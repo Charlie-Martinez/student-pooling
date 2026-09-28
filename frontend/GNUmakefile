@@ -11,7 +11,7 @@ endif
 init: install
 
 install:
-	npm install
+	npm install --no-audit
 
 build:
 	npx expo export
