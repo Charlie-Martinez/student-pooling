@@ -1,6 +1,6 @@
 MAKEFLAGS += -s --no-print-directory
 
-.PHONY: init build test
+.PHONY: init build run test
 
 init:
 ifeq ($(wildcard firedb_config.json),)

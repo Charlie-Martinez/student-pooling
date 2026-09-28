@@ -48,7 +48,7 @@ func main() {
 
 	api.HandleFunc("/health", healthHandler).Methods("GET")
 	// "/users/me" has to come before "/users/{userID}" or mux reads "me" as a user ID
-	api.HandleFunc("/users/me", getMyUserHandler).Methods("GET")
+	api.HandleFunc("/users/me", getUserHandler).Methods("GET")
 	api.HandleFunc("/users/me", updateUserHandler).Methods("PUT")
 	api.HandleFunc("/users/{userID}", getUserHandler).Methods("GET")
 	api.HandleFunc("/users", createUserHandler).Methods("POST")
@@ -107,7 +107,7 @@ func initFirebase() error {
 	return nil
 }
 
-// addCORS is to let web version access the backend. Server runs on 8080 and app runs on 8081 
+// addCORS is to let web version access the backend. Server runs on 8080 and app runs on 8081
 // so it blocks requests since they're technically different apps
 func addCORS(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

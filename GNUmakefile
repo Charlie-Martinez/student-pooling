@@ -7,7 +7,13 @@ else
 	START_CMD = bash scripts/start.sh
 endif
 
-.PHONY: build backend-build frontend-build frontend-check-login start
+.PHONY: setup build backend-build frontend-build frontend-check-login start
+
+setup:
+	$(MAKE) -C backend init
+	$(MAKE) -C frontend init
+	$(MAKE) frontend-check-login
+	$(MAKE) build
 
 build: backend-build frontend-build
 

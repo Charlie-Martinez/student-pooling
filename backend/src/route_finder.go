@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"googlemaps.github.io/maps"
 )
@@ -13,7 +14,12 @@ type WaypointResult struct {
 	IsWithinLimit bool
 }
 
-func FilterPointsByDetour(
+type FastestRouteResult struct {
+	Locations []string
+	Duration  time.Duration
+}
+
+func FindPeopleNearUser(
 	apiKey string,
 	start string,
 	end string,
@@ -77,4 +83,51 @@ func FilterPointsByDetour(
 	}
 
 	return results, nil
+}
+
+func FindFastestRoute(
+	apiKey string,
+	start string,
+	end string,
+	points []string,
+) (FastestRouteResult, error) {
+	if len(points) > 5 {
+		return FastestRouteResult{}, fmt.Errorf("a maximum of 5 points is supported")
+	}
+
+	c, err := maps.NewClient(maps.WithAPIKey(apiKey))
+	if err != nil {
+		return FastestRouteResult{}, err
+	}
+
+	waypoints := append([]string{"optimize:true"}, points...)
+	request := &maps.DirectionsRequest{
+		Origin:      start,
+		Destination: end,
+		Waypoints:   waypoints,
+		Mode:        maps.TravelModeDriving,
+	}
+	routes, _, err := c.Directions(context.Background(), request)
+	if err != nil {
+		return FastestRouteResult{}, err
+	}
+	if len(routes) == 0 {
+		return FastestRouteResult{}, fmt.Errorf("could not find a route")
+	}
+
+	route := routes[0]
+	orderedLocations := make([]string, 0, len(points))
+	for _, index := range route.WaypointOrder {
+		orderedLocations = append(orderedLocations, points[index])
+	}
+
+	var duration time.Duration
+	for _, leg := range route.Legs {
+		duration += leg.Duration
+	}
+
+	return FastestRouteResult{
+		Locations: orderedLocations,
+		Duration:  duration,
+	}, nil
 }
