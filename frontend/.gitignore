@@ -43,4 +43,4 @@ example
 /android
 
 # generated backend programs
-bin/
+*/bin
