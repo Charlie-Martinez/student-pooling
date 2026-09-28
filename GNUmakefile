@@ -1,3 +1,5 @@
+MAKEFLAGS += -s --no-print-directory
+
 # Detect OS
 ifeq ($(OS),Windows_NT)
 	START_CMD = powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start.ps1
