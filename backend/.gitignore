@@ -1,2 +1,6 @@
 # generated backend programs
 /bin
+
+# Firebase
+firedb_config.json
+*firebase-adminsdk*.json

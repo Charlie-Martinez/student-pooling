@@ -11,15 +11,12 @@ Early development.
 
 - Go 1.26+
 - Node.js
-- Firebase service account JSON (`firedb_config.json`, look in the discord server for the updated file) in `backend/`
-
-#### Recomended:
-
+- Firebase service account JSON (`firedb_config.json`, look in the discord server for the updated file) in `Student_Pooling/backend/`
 - GNU Make 4.4.1
 
 ### Phone:
 
-- Expo Go (on your mobile device
+- Expo Go (on your mobile device)
 
 ## Setup
 
