@@ -91,7 +91,12 @@ func initFirebase() error {
 		return fmt.Errorf("service account file %s is empty", firebaseConfigFile)
 	}
 
-	opt := option.WithCredentialsFile(firebaseConfigFile)
+	credBytes, err := os.ReadFile(firebaseConfigFile)
+	if err != nil {
+		return fmt.Errorf("failed to read service account file %s: %w", firebaseConfigFile, err)
+	}
+	opt := option.WithCredentialsJSON(credBytes)
+
 	app, err = firebase.NewApp(ctx, nil, opt)
 	if err != nil {
 		return fmt.Errorf("Firebase initialization error: %w", err)

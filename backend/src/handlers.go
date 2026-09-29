@@ -59,10 +59,10 @@ func getMyUserHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if user.ID == "" {
-		writeError(w, http.StatusNotFound, "Profile not created yet")
-		return
-	}
+	// if user.ID == "" {
+	// 	writeError(w, http.StatusNotFound, "Profile not created yet")
+	// 	return
+	// }
 
 	writeJSON(w, http.StatusOK, user)
 }
