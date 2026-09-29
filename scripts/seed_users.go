@@ -1,12 +1,13 @@
-package scripts
+package main
 
 import (
 	"context"
 	"fmt"
 	"log"
 	"os"
+	"path/filepath"
 
-	firebase "firebase.google.com/go"
+	firebase "firebase.google.com/go/v4"
 	"google.golang.org/api/option"
 )
 
@@ -20,39 +21,40 @@ type User struct {
 	GoogleCalendarSchedule string `json:"googleCalendarSchedule"`
 }
 
-const defaultFirebaseConfigFile = "firedb_config.json"
-const defaultFirebaseDBURL = "https://studentpoolingtest-default-rtdb.firebaseio.com/"
+const (
+	defaultFirebaseConfigFile = "firedb_config.json"
+	defaultFirebaseDBURL      = "https://studentpoolingtest-default-rtdb.firebaseio.com/"
+)
 
 func main() {
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func run() error {
 	ctx := context.Background()
 
-	firebaseConfigFile := os.Getenv("FIREBASE_SERVICE_ACCOUNT_FILE")
-	if firebaseConfigFile == "" {
-		firebaseConfigFile = defaultFirebaseConfigFile
-	}
-
+	firebaseConfigFile := resolveFirebaseConfigFile()
 	firebaseDBURL := os.Getenv("FIREBASE_DB_URL")
 	if firebaseDBURL == "" {
 		firebaseDBURL = defaultFirebaseDBURL
 	}
 
-	conf := &firebase.Config{
-		DatabaseURL: firebaseDBURL,
-	}
 	credBytes, err := os.ReadFile(firebaseConfigFile)
 	if err != nil {
 		return fmt.Errorf("failed to read service account file %s: %w", firebaseConfigFile, err)
 	}
-	opt := option.WithCredentialsJSON(credBytes)
 
-	app, err := firebase.NewApp(ctx, conf, opt)
+	conf := &firebase.Config{DatabaseURL: firebaseDBURL}
+	app, err := firebase.NewApp(ctx, conf, option.WithCredentialsJSON(credBytes))
 	if err != nil {
-		log.Fatalf("Error initializing app: %v", err)
+		return fmt.Errorf("error initializing Firebase app: %w", err)
 	}
 
 	db, err := app.Database(ctx)
 	if err != nil {
-		log.Fatalf("Error initializing database client: %v", err)
+		return fmt.Errorf("error initializing database client: %w", err)
 	}
 
 	testUsers := []User{
@@ -178,10 +180,32 @@ func main() {
 	for _, user := range testUsers {
 		ref := db.NewRef("users").Child(user.ID)
 		if err := ref.Set(ctx, user); err != nil {
-			log.Fatalf("Failed to save user %s: %v", user.ID, err)
+			return fmt.Errorf("failed to save user %s: %w", user.ID, err)
 		}
 		fmt.Printf("Successfully added user: %s %s (%s)\n", user.FirstName, user.LastName, user.Email)
 	}
 
 	fmt.Println("All test users seeded successfully.")
+	return nil
+}
+
+func resolveFirebaseConfigFile() string {
+	if path := os.Getenv("FIREBASE_SERVICE_ACCOUNT_FILE"); path != "" {
+		return path
+	}
+
+	candidates := []string{
+		defaultFirebaseConfigFile,
+		filepath.Join("backend", defaultFirebaseConfigFile),
+		filepath.Join("..", defaultFirebaseConfigFile),
+		filepath.Join("..", "backend", defaultFirebaseConfigFile),
+	}
+
+	for _, candidate := range candidates {
+		if _, err := os.Stat(candidate); err == nil {
+			return candidate
+		}
+	}
+
+	return defaultFirebaseConfigFile
 }
