@@ -61,21 +61,21 @@ any time. They're defined in `scripts/seed_users.go`.
 **Every test user's password is `TestPass123!`** (unless whoever ran
 `make seed` set `SEED_PASSWORD` to something else).
 
-| Name            | Email (log in with this)        | User ID         | Car | Home                                  | Messages with |
-| --------------- | ------------------------------- | --------------- | --- | ------------------------------------- | ------------- |
-| Alice Smith     | `test.asmith@charlotte.edu`     | `test_user_001` | Yes | 9201 University City Blvd             | Bob           |
-| Bob Johnson     | `test.bjohnson@uncc.edu`        | `test_user_002` | No  | 1000 N Tryon St                       | Alice         |
-| Charlie Davis   | `test.cdavis@charlotte.edu`     | `test_user_003` | Yes | 8800 J M Keynes Dr                    | Evan          |
-| Diana Prince    | `test.dprince@charlotte.edu`    | `test_user_004` | Yes | 400 South Tryon St                    | Hannah        |
-| Evan Wright     | `test.ewright@charlotte.edu`    | `test_user_005` | No  | 9500 JW Clay Blvd                     | Charlie       |
-| Fiona Gallagher | `test.fgallagher@charlotte.edu` | `test_user_006` | Yes | 1300 South Blvd                       |               |
-| George Harris   | `test.gharris@charlotte.edu`    | `test_user_007` | Yes | 600 W Trade St                        |               |
-| Hannah Lee      | `test.hlee@charlotte.edu`       | `test_user_008` | No  | 2900 Eastway Dr                       | Diana         |
-| Isaac Martin    | `test.imartin@charlotte.edu`    | `test_user_009` | Yes | 200 S Cedar St                        |               |
-| Julia Nguyen    | `test.jnguyen@charlotte.edu`    | `test_user_010` | No  | 5100 Park Rd                          |               |
-| Kevin Owens     | `test.kowens@charlotte.edu`     | `test_user_011` | Yes | 5400 Central Ave                      |               |
-| Laura Patel     | `test.lpatel@charlotte.edu`     | `test_user_012` | No  | 7700 Pineville-Matthews Rd            |               |
-| Michael Quinn   | `test.mquinn@charlotte.edu`     | `test_user_013` | Yes | 2600 W Mallard Creek Church Rd        |               |
+| Name            | Email (log in with this)        | User ID         | Car | Home                           | Messages with |
+| --------------- | ------------------------------- | --------------- | --- | ------------------------------ | ------------- |
+| Alice Smith     | `test.asmith@charlotte.edu`     | `test_user_001` | Yes | 9201 University City Blvd      | Bob           |
+| Bob Johnson     | `test.bjohnson@uncc.edu`        | `test_user_002` | No  | 1000 N Tryon St                | Alice         |
+| Charlie Davis   | `test.cdavis@charlotte.edu`     | `test_user_003` | Yes | 8800 J M Keynes Dr             | Evan          |
+| Diana Prince    | `test.dprince@charlotte.edu`    | `test_user_004` | Yes | 400 South Tryon St             | Hannah        |
+| Evan Wright     | `test.ewright@charlotte.edu`    | `test_user_005` | No  | 9500 JW Clay Blvd              | Charlie       |
+| Fiona Gallagher | `test.fgallagher@charlotte.edu` | `test_user_006` | Yes | 1300 South Blvd                |               |
+| George Harris   | `test.gharris@charlotte.edu`    | `test_user_007` | Yes | 600 W Trade St                 |               |
+| Hannah Lee      | `test.hlee@charlotte.edu`       | `test_user_008` | No  | 2900 Eastway Dr                | Diana         |
+| Isaac Martin    | `test.imartin@charlotte.edu`    | `test_user_009` | Yes | 200 S Cedar St                 |               |
+| Julia Nguyen    | `test.jnguyen@charlotte.edu`    | `test_user_010` | No  | 5100 Park Rd                   |               |
+| Kevin Owens     | `test.kowens@charlotte.edu`     | `test_user_011` | Yes | 5400 Central Ave               |               |
+| Laura Patel     | `test.lpatel@charlotte.edu`     | `test_user_012` | No  | 7700 Pineville-Matthews Rd     |               |
+| Michael Quinn   | `test.mquinn@charlotte.edu`     | `test_user_013` | Yes | 2600 W Mallard Creek Church Rd |               |
 
 All the addresses are in Charlotte, NC. Alice, Diana, George and Kevin also
 have a `googleCalendarSchedule` link saved on their profile.
@@ -118,14 +118,14 @@ curl.exe -H "Authorization: Dev test_user_002" http://localhost:8080/api/message
 
 `make setup` and `make start` run in testing mode. Each has a production version too:
 
-| Command             | What it does                                                                                         |
-| ------------------- | ---------------------------------------------------------------------------------------------------- |
-| `make setup-test`   | Same as `make setup`                                                                                 |
-| `make setup-prod`   | Installs the exact package versions in `package-lock.json` (`npm ci`) and stops if lint fails        |
-| `make start-test`   | Same as `make start`. The backend is in dev mode, so requests without a login act as a test user     |
-| `make start-prod`   | The backend only accepts real logins (`REQUIRE_LOGIN=true`) and the app runs its production bundle   |
-| `make lint`         | Checks the frontend code with ESLint                                                                 |
-| `make seed`         | Adds test users you can log in as, plus test messages, to the Firebase test project                 |
+| Command           | What it does                                                                                       |
+| ----------------- | -------------------------------------------------------------------------------------------------- |
+| `make setup-test` | Same as `make setup`                                                                               |
+| `make setup-prod` | Installs the exact package versions in `package-lock.json` (`npm ci`) and stops if lint fails      |
+| `make start-test` | Same as `make start`. The backend is in dev mode, so requests without a login act as a test user   |
+| `make start-prod` | The backend only accepts real logins (`REQUIRE_LOGIN=true`) and the app runs its production bundle |
+| `make lint`       | Checks the frontend code with ESLint                                                               |
+| `make seed`       | Adds test users you can log in as, plus test messages, to the Firebase test project                |
 
 Use the names above, not `make setup -t` or `make start -p`. Make already uses `-t` and `-p` for its own flags.
 
@@ -165,3 +165,11 @@ fix them before pushing.
     OAuth client IDs from Google Cloud. Google sign in is also what will let
     the app read people's Google Calendars, which the backend's
     `GET /api/users/me/calendars` endpoint is ready for.
+- **To Do:**
+  - Find Group
+  - Create Group
+  - Find Friends
+  - New Message
+  - Find Ride
+  - Offer Ride
+  - Edit Profile
