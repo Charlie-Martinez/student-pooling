@@ -73,7 +73,7 @@ export default function MessagesScreen() {
           <View style={styles.card}>
             <Text style={styles.cardTitle}>No messages yet</Text>
             <Text style={styles.cardText}>
-              When you join a carpool group, your conversations show up here.
+              Message a friend from the Friends tab and your conversations show up here.
             </Text>
           </View>
         ) : (

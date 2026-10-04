@@ -1,6 +1,6 @@
-// Fills the test Firebase project with users you can log in as and some
-// messages between them. Safe to run again: it updates what's already there
-// instead of making copies.
+// Fills the test Firebase project with users you can log in as, plus
+// messages, friends, friend requests and groups between them. Safe to run
+// again: it resets what's already there instead of making copies.
 //
 //	go run seed_users.go
 //
@@ -188,6 +188,46 @@ var testMessages = []testMessage{
 	{"seed_msg_007", "test_user_008", "test_user_004", "Hi Diana, any chance you're going home after 5 today?", 30 * time.Minute},
 }
 
+// Pairs of test users who are friends. Saved both ways, like the backend does.
+var testFriendships = [][2]string{
+	{"test_user_001", "test_user_002"}, // Alice and Bob
+	{"test_user_001", "test_user_003"}, // Alice and Charlie
+	{"test_user_001", "test_user_004"}, // Alice and Diana
+	{"test_user_003", "test_user_005"}, // Charlie and Evan
+}
+
+// Friend requests that haven't been answered yet, as {from, to}.
+var testFriendRequests = [][2]string{
+	{"test_user_005", "test_user_001"}, // Evan asked Alice
+	{"test_user_008", "test_user_001"}, // Hannah asked Alice
+	{"test_user_001", "test_user_007"}, // Alice asked George
+}
+
+// Group matches the Group type in backend/src/groups.go.
+type Group struct {
+	ID        string          `json:"id"`
+	Name      string          `json:"name"`
+	OwnerID   string          `json:"ownerId"`
+	CreatedAt time.Time       `json:"createdAt"`
+	MemberIDs map[string]bool `json:"memberIds"`
+}
+
+// testGroup is a group before it gets a real time, like testMessage.
+type testGroup struct {
+	id        string
+	name      string
+	ownerID   string
+	memberIDs []string // includes the owner
+	ago       time.Duration
+}
+
+// Every member besides the owner is one of the owner's friends, which the
+// backend requires when adding people.
+var testGroups = []testGroup{
+	{"seed_group_001", "Monday Morning Commute", "test_user_001", []string{"test_user_001", "test_user_002"}, 48 * time.Hour},
+	{"seed_group_002", "Uptown Crew", "test_user_004", []string{"test_user_004", "test_user_001"}, 72 * time.Hour},
+}
+
 func main() {
 	if err := run(); err != nil {
 		log.Fatal(err)
@@ -250,8 +290,13 @@ func run() error {
 		return err
 	}
 
+	if err := seedFriendsAndGroups(ctx, dbClient); err != nil {
+		return err
+	}
+
 	fmt.Println()
-	fmt.Printf("Seeded %d users and %d messages.\n", len(testUsers), len(testMessages))
+	fmt.Printf("Seeded %d users, %d messages, %d friendships, %d friend requests and %d groups.\n",
+		len(testUsers), len(testMessages), len(testFriendships), len(testFriendRequests), len(testGroups))
 	fmt.Printf("Log in as any of them with their email and the password %q.\n", password)
 	return nil
 }
@@ -305,6 +350,60 @@ func seedMessages(ctx context.Context, dbClient *db.Client) error {
 		if err := messagesRef.Child(message.ID).Set(ctx, message); err != nil {
 			return fmt.Errorf("failed to save message %s: %w", message.ID, err)
 		}
+	}
+	return nil
+}
+
+// seedFriendsAndGroups resets friends, friend requests and groups between the
+// test users to exactly what's listed above, so whatever people did while
+// testing gets undone. Links to anyone who isn't a test user are left alone.
+// It's all one update, so it either all saves or none of it does.
+func seedFriendsAndGroups(ctx context.Context, dbClient *db.Client) error {
+	now := time.Now().UTC()
+	changes := make(map[string]interface{})
+
+	// First clear everything between test users. nil deletes.
+	for _, a := range testUsers {
+		for _, b := range testUsers {
+			if a.ID == b.ID {
+				continue
+			}
+			changes["friends/"+a.ID+"/"+b.ID] = nil
+			changes["friendRequests/"+a.ID+"/"+b.ID] = nil
+			changes["sentFriendRequests/"+a.ID+"/"+b.ID] = nil
+		}
+		for _, g := range testGroups {
+			changes["userGroups/"+a.ID+"/"+g.id] = nil
+		}
+	}
+
+	// Then add back what's listed. These replace the nils above.
+	for _, pair := range testFriendships {
+		changes["friends/"+pair[0]+"/"+pair[1]] = true
+		changes["friends/"+pair[1]+"/"+pair[0]] = true
+	}
+	for _, request := range testFriendRequests {
+		from, to := request[0], request[1]
+		changes["friendRequests/"+to+"/"+from] = true
+		changes["sentFriendRequests/"+from+"/"+to] = true
+	}
+	for _, g := range testGroups {
+		group := Group{
+			ID:        g.id,
+			Name:      g.name,
+			OwnerID:   g.ownerID,
+			CreatedAt: now.Add(-g.ago),
+			MemberIDs: make(map[string]bool),
+		}
+		for _, memberID := range g.memberIDs {
+			group.MemberIDs[memberID] = true
+			changes["userGroups/"+memberID+"/"+g.id] = true
+		}
+		changes["groups/"+g.id] = group
+	}
+
+	if err := dbClient.NewRef("/").Update(ctx, changes); err != nil {
+		return fmt.Errorf("failed to save friends and groups: %w", err)
 	}
 	return nil
 }

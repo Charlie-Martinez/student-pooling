@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { colors } from '@/constants/colors';
 import { useAuth } from '@/lib/auth-context';
+import { confirmAction } from '@/lib/confirm';
 import { useUser } from '@/lib/user-context';
 
 export default function ProfileScreen() {
@@ -96,19 +97,15 @@ function LogOutButton() {
     }
   }
 
-  function confirmLogOut() {
-    // Alert does nothing on the web version, so use the browser's own box there.
-    if (Platform.OS === 'web') {
-      if (window.confirm('Are you sure you want to log out?')) {
-        logOut();
-      }
-      return;
+  async function confirmLogOut() {
+    const confirmed = await confirmAction({
+      title: 'Log out',
+      message: 'Are you sure you want to log out?',
+      confirmText: 'Log out',
+    });
+    if (confirmed) {
+      logOut();
     }
-
-    Alert.alert('Log out', 'Are you sure you want to log out?', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Log out', style: 'destructive', onPress: logOut },
-    ]);
   }
 
   return (

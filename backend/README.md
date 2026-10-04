@@ -109,11 +109,20 @@ See [How login works](#how-login-works) above.
 | GET    | `/users/me`                     | Get your own profile                                            |
 | PUT    | `/users/me`                     | Replace your own profile                                        |
 | GET    | `/users/me/calendars`           | Your Google calendars and their events (see [below](#google-calendar)) |
+| GET    | `/users/search?q=`              | Find people by name or email (see [Friends](#friends))          |
 | GET    | `/users/{userID}`               | Get one user                                                    |
 | POST   | `/users`                        | Create your profile                                             |
 | GET    | `/messages`                     | Your conversations: who each is with and the newest message, newest first |
 | POST   | `/messages`                     | Send a message (not to yourself)                                |
 | GET    | `/messages/{userA}/{userB}`     | Conversation between two users (you have to be one of them)     |
+| GET    | `/friends`                      | Your friends, requests sent to you, and requests you sent       |
+| DELETE | `/friends/{userID}`             | Remove a friend (from both of your lists)                       |
+| POST   | `/friends/requests/{userID}`    | Send a friend request                                           |
+| DELETE | `/friends/requests/{userID}`    | Decline their request, or cancel yours                          |
+| POST   | `/friends/requests/{userID}/accept` | Accept their request                                        |
+| GET    | `/groups`                       | Groups you're in, newest first (see [Groups](#groups))          |
+| POST   | `/groups`                       | Make a group: `{"name": "..."}`                                 |
+| POST   | `/groups/{groupID}/members`     | Add a friend to your group: `{"userId": "..."}`                 |
 
 A user generally looks like:
 
@@ -131,6 +140,58 @@ A user generally looks like:
 
 Emails must end in `@charlotte.edu` or `@uncc.edu`. User ID and email come from
 the login. Message IDs and timestamps are auto generated.
+
+### Friends
+
+Friends work like most apps: you send a request, they accept, and then you're
+on each other's lists. The code is in `src/friends.go`.
+
+- **Search** (`/users/search?q=`) matches anywhere in someone's name or email
+  and ignores capitals. It needs at least 2 characters and returns up to 20
+  people, never including you. People only see each other's name and email
+  here, not their home address.
+- Each search result has a `friendStatus` from your side: `none`, `friends`,
+  `requested` (you sent them one) or `incoming` (they sent you one).
+- Sending a request to someone who already sent you one makes you friends
+  straight away.
+- Removing a friend doesn't take them out of any groups.
+
+The friend endpoints answer with your new status, like `{"friendStatus": "friends"}`.
+
+In the database, everything is saved as lists of user IDs:
+
+| Path                            | Means                                     |
+| ------------------------------- | ----------------------------------------- |
+| `friends/{a}/{b}`               | a and b are friends (saved both ways)     |
+| `friendRequests/{to}/{from}`    | requests someone has received             |
+| `sentFriendRequests/{from}/{to}`| the same requests, from the sender's side |
+
+Requests are saved twice so both people can load theirs quickly. Every change
+that touches more than one of these is a single database update, so it either
+all saves or none of it does.
+
+### Groups
+
+A carpool group has a name, the person who made it (`ownerId`, usually the
+driver), and its members. The code is in `src/groups.go`.
+
+- Making a group makes you its owner and only member.
+- Only the owner can add people, and only people who are their friends.
+- `GET /groups` returns each group with its members' names and emails filled in:
+
+```json
+{
+  "id": "6f1c...",
+  "name": "Monday Morning Commute",
+  "ownerId": "test_user_001",
+  "createdAt": "2026-10-02T13:00:00Z",
+  "members": [{ "id": "test_user_001", "firstName": "Alice", "lastName": "Smith", "email": "test.asmith@charlotte.edu" }]
+}
+```
+
+Groups are saved at `groups/{groupID}`, and `userGroups/{userID}/{groupID}`
+lists the groups each person is in. There's no way to remove members, leave,
+or delete a group yet.
 
 ### Google Calendar
 

@@ -114,6 +114,35 @@ curl.exe -H "Authorization: Dev test_user_002" http://localhost:8080/api/message
 curl.exe -H "Authorization: Dev test_user_002" http://localhost:8080/api/messages/test_user_001/test_user_002
 ```
 
+### Test friends and groups
+
+**Log in as Alice to try the Friends tab.** She has a bit of everything.
+
+| Who                        | Friends                | Requests waiting for them | Requests they sent |
+| -------------------------- | ---------------------- | ------------------------- | ------------------ |
+| Alice                      | Bob, Charlie, Diana    | Evan, Hannah              | George             |
+| Bob                        | Alice                  |                           |                    |
+| Charlie                    | Alice, Evan            |                           |                    |
+| Diana                      | Alice                  |                           |                    |
+| Evan                       | Charlie                |                           | Alice              |
+| George                     |                        | Alice                     |                    |
+| Hannah                     |                        |                           | Alice              |
+
+Everyone else starts with no friends, so they're good for testing search and
+sending requests.
+
+| Group                  | Made by | Members      |
+| ---------------------- | ------- | ------------ |
+| Monday Morning Commute | Alice   | Alice, Bob   |
+| Uptown Crew            | Diana   | Diana, Alice |
+
+Only the person who made a group can add people to it, so when Alice adds a
+friend to a group she'll only see Monday Morning Commute. Charlie is a good
+one to try adding, since he's her friend but in neither group.
+
+Running `make seed` again puts all of this back the way it's listed here, even
+if you removed friends or accepted requests while testing.
+
 ## Testing vs production mode
 
 `make setup` and `make start` run in testing mode. Each has a production version too:
@@ -154,11 +183,12 @@ fix them before pushing.
 
 - **Done:** email and password sign up, log in and log out, creating your
   profile after sign up, loading your profile, messages (your conversations
-  list, plus a chat screen to read and reply).
+  list, plus a chat screen to read and reply), friends (search by name or
+  email, friend requests, remove friends, and start a message from a friend).
 - **In progress:**
-  - You can only reply to conversations that already exist. There's no way to
-    start a new one yet, since nothing lists people to message (that'll come
-    with ride matching).
+  - Groups are basic so far: you can make one and add friends to it from the
+    Friends tab, but you can't remove people, leave, or delete a group yet,
+    and nothing shows your groups outside the "Add to group" screen.
   - New messages show up by checking every 5 seconds while a chat is open,
     not instantly.
   - "Sign in with Google" buttons are there but don't do anything. They need
@@ -167,9 +197,8 @@ fix them before pushing.
     `GET /api/users/me/calendars` endpoint is ready for.
 - **To Do:**
   - Find Group
-  - Create Group
-  - Find Friends
-  - New Message
+  - Create Group (from Home and Offer Ride. Groups can already be made from a
+    friend's "Add to group" screen, and the backend is ready for this)
   - Find Ride
   - Offer Ride
   - Edit Profile
