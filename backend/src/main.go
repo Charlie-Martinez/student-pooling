@@ -95,7 +95,7 @@ func initFirebase() error {
 	if err != nil {
 		return fmt.Errorf("failed to read service account file %s: %w", firebaseConfigFile, err)
 	}
-	opt := option.WithCredentialsJSON(credBytes)
+	opt := option.WithAuthCredentialsJSON(option.ServiceAccount, credBytes)
 
 	app, err = firebase.NewApp(ctx, nil, opt)
 	if err != nil {
