@@ -6,6 +6,9 @@
 //
 // Every test user gets the same password: SEED_PASSWORD if it's set,
 // otherwise defaultTestPassword below.
+//
+// The "Test users" section of README.md lists these users and messages, so
+// update it when you change them here.
 package main
 
 import (

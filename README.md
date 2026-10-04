@@ -48,18 +48,83 @@ make start
 
 5. Make an account on the sign up screen with your `charlotte.edu` or `uncc.edu`
    email. Other emails are turned away. After that the app keeps you logged in.
+   - Or log in as a test user: run `make seed` once, then use
+     `test.asmith@charlotte.edu` with the password `TestPass123!`. See
+     [Test users](#test-users) for the rest.
+
+## Test users
+
+`make seed` adds these to the Firebase test project. Running it again resets
+them to what's listed here (including their passwords), so it's safe to run
+any time. They're defined in `scripts/seed_users.go`.
+
+**Every test user's password is `TestPass123!`** (unless whoever ran
+`make seed` set `SEED_PASSWORD` to something else).
+
+| Name            | Email (log in with this)        | User ID         | Car | Home                                  | Messages with |
+| --------------- | ------------------------------- | --------------- | --- | ------------------------------------- | ------------- |
+| Alice Smith     | `test.asmith@charlotte.edu`     | `test_user_001` | Yes | 9201 University City Blvd             | Bob           |
+| Bob Johnson     | `test.bjohnson@uncc.edu`        | `test_user_002` | No  | 1000 N Tryon St                       | Alice         |
+| Charlie Davis   | `test.cdavis@charlotte.edu`     | `test_user_003` | Yes | 8800 J M Keynes Dr                    | Evan          |
+| Diana Prince    | `test.dprince@charlotte.edu`    | `test_user_004` | Yes | 400 South Tryon St                    | Hannah        |
+| Evan Wright     | `test.ewright@charlotte.edu`    | `test_user_005` | No  | 9500 JW Clay Blvd                     | Charlie       |
+| Fiona Gallagher | `test.fgallagher@charlotte.edu` | `test_user_006` | Yes | 1300 South Blvd                       |               |
+| George Harris   | `test.gharris@charlotte.edu`    | `test_user_007` | Yes | 600 W Trade St                        |               |
+| Hannah Lee      | `test.hlee@charlotte.edu`       | `test_user_008` | No  | 2900 Eastway Dr                       | Diana         |
+| Isaac Martin    | `test.imartin@charlotte.edu`    | `test_user_009` | Yes | 200 S Cedar St                        |               |
+| Julia Nguyen    | `test.jnguyen@charlotte.edu`    | `test_user_010` | No  | 5100 Park Rd                          |               |
+| Kevin Owens     | `test.kowens@charlotte.edu`     | `test_user_011` | Yes | 5400 Central Ave                      |               |
+| Laura Patel     | `test.lpatel@charlotte.edu`     | `test_user_012` | No  | 7700 Pineville-Matthews Rd            |               |
+| Michael Quinn   | `test.mquinn@charlotte.edu`     | `test_user_013` | Yes | 2600 W Mallard Creek Church Rd        |               |
+
+All the addresses are in Charlotte, NC. Alice, Diana, George and Kevin also
+have a `googleCalendarSchedule` link saved on their profile.
+
+### Test messages
+
+Each conversation is a rider without a car asking a driver for a ride. The
+times are set when `make seed` runs, so they always look recent.
+
+**Bob and Alice** (about a day before seeding)
+
+> **Bob:** Hey! Are you driving to campus Monday morning?
+>
+> **Alice:** Yeah, leaving around 8:15. Want a ride?
+>
+> **Bob:** That would be great, thanks! I'm on N Tryon.
+>
+> **Alice:** No problem, I'll text you when I'm close.
+
+**Evan and Charlie** (about 4 to 5 hours before seeding)
+
+> **Evan:** Do you have room for one more on Wednesdays?
+>
+> **Charlie:** Sure, my class is at 10 so I head out at 9:30.
+
+**Hannah and Diana** (30 minutes before seeding)
+
+> **Hannah:** Hi Diana, any chance you're going home after 5 today?
+
+The Messages screen doesn't show conversations yet, so check these through the
+API. In testing mode you can act as a test user by putting their user ID in a
+`Dev` header:
+
+```bash
+curl.exe -H "Authorization: Dev test_user_002" http://localhost:8080/api/messages/test_user_001/test_user_002
+```
 
 ### Testing vs production mode
 
 `make setup` and `make start` run in testing mode. Each has a production version too:
 
-| Command | What it does |
-|---|---|
-| `make setup-test` | Same as `make setup` |
-| `make setup-prod` | Installs the exact package versions in `package-lock.json` (`npm ci`) and stops if lint fails |
-| `make start-test` | Same as `make start`. The backend is in dev mode, so requests without a login act as a test user |
-| `make start-prod` | The backend only accepts real logins (`REQUIRE_LOGIN=true`) and the app runs its production bundle |
-| `make lint` | Checks the frontend code with ESLint |
+| Command             | What it does                                                                                         |
+| ------------------- | ---------------------------------------------------------------------------------------------------- |
+| `make setup-test`   | Same as `make setup`                                                                                 |
+| `make setup-prod`   | Installs the exact package versions in `package-lock.json` (`npm ci`) and stops if lint fails        |
+| `make start-test`   | Same as `make start`. The backend is in dev mode, so requests without a login act as a test user     |
+| `make start-prod`   | The backend only accepts real logins (`REQUIRE_LOGIN=true`) and the app runs its production bundle   |
+| `make lint`         | Checks the frontend code with ESLint                                                                 |
+| `make seed`         | Adds test users you can log in as, plus test messages, to the Firebase test project                 |
 
 Use the names above, not `make setup -t` or `make start -p`. Make already uses `-t` and `-p` for its own flags.
 
@@ -78,11 +143,11 @@ fix them before pushing.
 
 ## Project layout
 
-| Folder | What's in it |
-|---|---|
-| `backend/` | Go API server. See [backend/README.md](backend/README.md) for endpoints, settings, and [how login works](backend/README.md#how-login-works) |
-| `frontend/` | Expo app. Screens are in `src/app/`, shared code (login, API address, Firebase) is in `src/lib/` |
-| `scripts/` | `start.ps1` / `start.sh` start the backend and app together (`make start` runs these), and `seed_users.go` adds test users to the database |
+| Folder      | What's in it                                                                                                                                |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `backend/`  | Go API server. See [backend/README.md](backend/README.md) for endpoints, settings, and [how login works](backend/README.md#how-login-works) |
+| `frontend/` | Expo app. Screens are in `src/app/`, shared code (login, API address, Firebase) is in `src/lib/`                                            |
+| `scripts/`  | `start.ps1` / `start.sh` start the backend and app together (`make start` runs these), and `seed_users.go` adds test users to the database  |
 
 ## Current status
 

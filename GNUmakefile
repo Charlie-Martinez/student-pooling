@@ -15,7 +15,7 @@ else
 	START_CMD = bash scripts/start.sh
 endif
 
-.PHONY: setup setup-test setup-prod build backend-build frontend-build frontend-check-login lint start start-test start-prod
+.PHONY: setup setup-test setup-prod build backend-build frontend-build frontend-check-login lint seed start start-test start-prod
 
 setup: setup-test
 
@@ -47,6 +47,11 @@ frontend-check-login:
 
 lint:
 	$(MAKE) -C frontend lint
+
+# Adds the test users (with logins) and test messages to the Firebase test
+# project. Set SEED_PASSWORD to change their password.
+seed:
+	go -C scripts run seed_users.go
 
 start: start-test
 
