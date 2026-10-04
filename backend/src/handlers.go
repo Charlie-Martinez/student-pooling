@@ -10,6 +10,10 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
+	"golang.org/x/oauth2"
+	"google.golang.org/api/calendar/v3"
+	"google.golang.org/api/googleapi"
+	"google.golang.org/api/option"
 )
 
 type User struct {
@@ -29,6 +33,31 @@ type Message struct {
 	Content    string    `json:"content"`
 	SentAt     time.Time `json:"sentAt"`
 }
+
+type Calendar struct {
+	ID      string          `json:"id"`
+	Name    string          `json:"name"`
+	Primary bool            `json:"primary"`
+	Events  []CalendarEvent `json:"events"`
+}
+
+type CalendarEvent struct {
+	ID       string    `json:"id"`
+	Summary  string    `json:"summary"`
+	Location string    `json:"location"`
+	Start    time.Time `json:"start"`
+	End      time.Time `json:"end"`
+	AllDay   bool      `json:"allDay"`
+	// Busy is false when the event is marked "Free" in Google Calendar.
+	Busy bool `json:"busy"`
+}
+
+// googleTokenHeader is the header the app sends the user's Google access token in.
+// It's separate from the Firebase login token in Authorization.
+const googleTokenHeader = "X-Google-Access-Token"
+
+// maxCalendarRange is the longest time window one request can ask for.
+const maxCalendarRange = 31 * 24 * time.Hour
 
 func healthHandler(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
@@ -268,6 +297,189 @@ func getMessagesHandler(w http.ResponseWriter, r *http.Request) {
 	})
 
 	writeJSON(w, http.StatusOK, filtered)
+}
+
+// getMyCalendarsHandler returns the signed in person's Google calendars and the
+// events on them between ?start= and ?end= (RFC3339, e.g. 2026-10-04T00:00:00Z).
+// With no range given it returns the next 7 days.
+//
+// The Firebase login token can't read Google Calendar, so the app also has to
+// send a Google access token with the calendar.readonly scope in the
+// X-Google-Access-Token header. The app gets that token when the person signs in
+// with Google. We never save it. Google tokens last about an hour, same as
+// Firebase ones.
+//
+// Only calendars the person has turned on in Google Calendar are included, so
+// hidden ones like "Holidays in United States" don't show up.
+func getMyCalendarsHandler(w http.ResponseWriter, r *http.Request) {
+	// Must be signed in. This also tells us who's asking (see auth.go).
+	_, email, err := getSignedInUser(r)
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, err.Error())
+		return
+	}
+
+	googleToken := strings.TrimSpace(r.Header.Get(googleTokenHeader))
+	if googleToken == "" {
+		writeError(w, http.StatusBadRequest, "A Google access token is required in the "+googleTokenHeader+" header")
+		return
+	}
+
+	start, end, err := parseCalendarRange(r)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	tokenSource := oauth2.StaticTokenSource(&oauth2.Token{AccessToken: googleToken})
+	service, err := calendar.NewService(r.Context(), option.WithTokenSource(tokenSource))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Failed to connect to Google Calendar")
+		return
+	}
+
+	calendarList, err := service.CalendarList.List().Context(r.Context()).Do()
+	if err != nil {
+		writeGoogleError(w, err)
+		return
+	}
+
+	calendars := make([]Calendar, 0)
+	for _, entry := range calendarList.Items {
+		// A person's primary calendar ID is their email. If they don't match,
+		// the Google token belongs to someone other than whoever is signed in.
+		// Dev mode users have made up emails, so only check with real logins.
+		if entry.Primary && requireLogin && !strings.EqualFold(entry.Id, email) {
+			writeError(w, http.StatusForbidden, "Google account does not match the signed in user")
+			return
+		}
+
+		if !entry.Selected && !entry.Primary {
+			continue
+		}
+
+		events, err := getCalendarEvents(r, service, entry.Id, start, end)
+		if err != nil {
+			writeGoogleError(w, err)
+			return
+		}
+
+		name := entry.SummaryOverride
+		if name == "" {
+			name = entry.Summary
+		}
+
+		calendars = append(calendars, Calendar{
+			ID:      entry.Id,
+			Name:    name,
+			Primary: entry.Primary,
+			Events:  events,
+		})
+	}
+
+	writeJSON(w, http.StatusOK, calendars)
+}
+
+// getCalendarEvents loads every event on one calendar between start and end.
+// Repeating events (like a class every Tuesday) come back as one event per day.
+func getCalendarEvents(r *http.Request, service *calendar.Service, calendarID string, start, end time.Time) ([]CalendarEvent, error) {
+	call := service.Events.List(calendarID).
+		TimeMin(start.Format(time.RFC3339)).
+		TimeMax(end.Format(time.RFC3339)).
+		SingleEvents(true).
+		OrderBy("startTime").
+		MaxResults(250)
+
+	events := make([]CalendarEvent, 0)
+	err := call.Pages(r.Context(), func(page *calendar.Events) error {
+		for _, item := range page.Items {
+			if item.Status == "cancelled" {
+				continue
+			}
+
+			startTime, allDay, err := parseEventTime(item.Start)
+			if err != nil {
+				continue
+			}
+			endTime, _, err := parseEventTime(item.End)
+			if err != nil {
+				continue
+			}
+
+			events = append(events, CalendarEvent{
+				ID:       item.Id,
+				Summary:  item.Summary,
+				Location: item.Location,
+				Start:    startTime,
+				End:      endTime,
+				AllDay:   allDay,
+				Busy:     item.Transparency != "transparent",
+			})
+		}
+		return nil
+	})
+
+	return events, err
+}
+
+// parseEventTime reads a Google event time. Timed events have a DateTime and
+// all day events only have a Date like "2026-10-04".
+func parseEventTime(eventTime *calendar.EventDateTime) (time.Time, bool, error) {
+	if eventTime == nil {
+		return time.Time{}, false, errors.New("event has no time")
+	}
+	if eventTime.DateTime != "" {
+		t, err := time.Parse(time.RFC3339, eventTime.DateTime)
+		return t, false, err
+	}
+	t, err := time.Parse("2006-01-02", eventTime.Date)
+	return t, true, err
+}
+
+// parseCalendarRange reads ?start= and ?end= and defaults to the next 7 days.
+func parseCalendarRange(r *http.Request) (time.Time, time.Time, error) {
+	start := time.Now().UTC()
+	if value := r.URL.Query().Get("start"); value != "" {
+		parsed, err := time.Parse(time.RFC3339, value)
+		if err != nil {
+			return time.Time{}, time.Time{}, errors.New("start must be an RFC3339 time like 2026-10-04T00:00:00Z")
+		}
+		start = parsed
+	}
+
+	end := start.Add(7 * 24 * time.Hour)
+	if value := r.URL.Query().Get("end"); value != "" {
+		parsed, err := time.Parse(time.RFC3339, value)
+		if err != nil {
+			return time.Time{}, time.Time{}, errors.New("end must be an RFC3339 time like 2026-10-11T00:00:00Z")
+		}
+		end = parsed
+	}
+
+	if !end.After(start) {
+		return time.Time{}, time.Time{}, errors.New("end must be after start")
+	}
+	if end.Sub(start) > maxCalendarRange {
+		return time.Time{}, time.Time{}, errors.New("time range can be at most 31 days")
+	}
+
+	return start, end, nil
+}
+
+// writeGoogleError turns an error from the Google Calendar API into a response.
+func writeGoogleError(w http.ResponseWriter, err error) {
+	var googleErr *googleapi.Error
+	if errors.As(err, &googleErr) {
+		switch googleErr.Code {
+		case http.StatusUnauthorized:
+			writeError(w, http.StatusUnauthorized, "Google access token is invalid or expired")
+			return
+		case http.StatusForbidden:
+			writeError(w, http.StatusForbidden, "Google access token doesn't have permission to read calendars")
+			return
+		}
+	}
+	writeError(w, http.StatusBadGateway, "Failed to load Google Calendar")
 }
 
 func validateUser(user *User) error {

@@ -54,6 +54,7 @@ func main() {
 	// END TESTING
 
 	api.HandleFunc("/users/me", updateUserHandler).Methods("PUT")
+	api.HandleFunc("/users/me/calendars", getMyCalendarsHandler).Methods("GET")
 	api.HandleFunc("/users/{userID}", getUserHandler).Methods("GET")
 	api.HandleFunc("/users", createUserHandler).Methods("POST")
 	api.HandleFunc("/messages", createMessageHandler).Methods("POST")
@@ -124,8 +125,9 @@ func addCORS(next http.Handler) http.Handler {
 		// be changed when the app get fleshed out some more
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-		// Authorization is the header the app uses to send its login token
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+		// Authorization is the header the app uses to send its login token and
+		// X-Google-Access-Token carries the Google token for calendar requests
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Google-Access-Token")
 
 		if r.Method == "OPTIONS" {
 			w.WriteHeader(http.StatusOK)

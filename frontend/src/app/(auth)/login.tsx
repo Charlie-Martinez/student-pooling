@@ -1,5 +1,6 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
+  ActivityIndicator,
   Text,
   TextInput,
   TouchableOpacity,
@@ -9,10 +10,39 @@ import {
 } from 'react-native';
 
 import { colors } from '@/constants/colors';
+import { getAuthErrorMessage, isSchoolEmail, useAuth } from '@/lib/auth-context';
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 
 export default function Login() {
   const router = useRouter();
+  const { signIn } = useAuth();
+
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  async function handleSignIn() {
+    if (!email.trim() || !password) {
+      setError('Enter your email and password.');
+      return;
+    }
+    if (!isSchoolEmail(email)) {
+      setError('Use your charlotte.edu or uncc.edu email.');
+      return;
+    }
+
+    setError('');
+    setSubmitting(true);
+    try {
+      // On success app/_layout.tsx moves to the tabs by itself.
+      await signIn(email, password);
+    } catch (err) {
+      setError(getAuthErrorMessage(err));
+      setSubmitting(false);
+    }
+  }
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
@@ -31,6 +61,8 @@ export default function Login() {
             autoComplete="email"
             autoCapitalize="none"
             style={styles.input}
+            value={email}
+            onChangeText={setEmail}
           />
 
           <TextInput
@@ -40,11 +72,24 @@ export default function Login() {
             secureTextEntry
             autoCapitalize="none"
             style={styles.input}
+            value={password}
+            onChangeText={setPassword}
+            onSubmitEditing={handleSignIn}
           />
         </View>
 
-        <TouchableOpacity style={styles.button}>
-          <Text style={styles.buttonText}>Sign in</Text>
+        {error ? <Text style={styles.errorText}>{error}</Text> : null}
+
+        <TouchableOpacity
+          style={[styles.button, submitting && styles.buttonDisabled]}
+          onPress={handleSignIn}
+          disabled={submitting}
+        >
+          {submitting ? (
+            <ActivityIndicator color={colors.white} />
+          ) : (
+            <Text style={styles.buttonText}>Sign in</Text>
+          )}
         </TouchableOpacity>
 
         <TouchableOpacity onPress={() => router.push('/(auth)/signup')}>
@@ -110,6 +155,15 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  buttonDisabled: {
+    opacity: 0.6,
+  },
+  errorText: {
+    color: colors.red,
+    fontSize: 15,
+    marginBottom: 20,
+    textAlign: 'center',
   },
   buttonText: {
     color: colors.white,

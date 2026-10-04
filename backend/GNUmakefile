@@ -1,6 +1,4 @@
-MAKEFLAGS += -s --no-print-directory
-
-.PHONY: init build run test
+.PHONY: init build run run-prod test
 
 init:
 ifeq ($(wildcard firedb_config.json),)
@@ -15,6 +13,11 @@ build:
 
 	go build -o ./bin/Student_Pooling ./src
 run:
+	go run ./src
+
+# Same as run but only real logins work (see requireLogin in src/auth.go).
+run-prod: export REQUIRE_LOGIN=true
+run-prod:
 	go run ./src
 test:
 	go test ./...

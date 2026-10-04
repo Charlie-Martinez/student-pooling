@@ -1,3 +1,11 @@
+// Fills the test Firebase project with users you can log in as and some
+// messages between them. Safe to run again: it updates what's already there
+// instead of making copies.
+//
+//	go run seed_users.go
+//
+// Every test user gets the same password: SEED_PASSWORD if it's set,
+// otherwise defaultTestPassword below.
 package main
 
 import (
@@ -6,8 +14,11 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"time"
 
 	firebase "firebase.google.com/go/v4"
+	"firebase.google.com/go/v4/auth"
+	"firebase.google.com/go/v4/db"
 	"google.golang.org/api/option"
 )
 
@@ -21,10 +32,158 @@ type User struct {
 	GoogleCalendarSchedule string `json:"googleCalendarSchedule"`
 }
 
+// Message matches the Message type in backend/src/handlers.go.
+type Message struct {
+	ID         string    `json:"id"`
+	SenderID   string    `json:"senderId"`
+	ReceiverID string    `json:"receiverId"`
+	Content    string    `json:"content"`
+	SentAt     time.Time `json:"sentAt"`
+}
+
 const (
 	defaultFirebaseConfigFile = "firedb_config.json"
 	defaultFirebaseDBURL      = "https://studentpoolingtest-default-rtdb.firebaseio.com/"
+
+	// Only for the test project. Firebase needs at least 6 characters.
+	defaultTestPassword = "TestPass123!"
 )
+
+// Test emails all start with "test." so they can't be a real student's
+// address. If a real student's email was taken here, they couldn't sign up.
+var testUsers = []User{
+	{
+		ID:                     "test_user_001",
+		FirstName:              "Alice",
+		LastName:               "Smith",
+		Email:                  "test.asmith@charlotte.edu",
+		HomeAddress:            "9201 University City Blvd, Charlotte, NC 28223",
+		HasCar:                 true,
+		GoogleCalendarSchedule: "https://calendar.google.com/calendar/embed?src=test.asmith%40charlotte.edu",
+	},
+	{
+		ID:          "test_user_002",
+		FirstName:   "Bob",
+		LastName:    "Johnson",
+		Email:       "test.bjohnson@uncc.edu",
+		HomeAddress: "1000 N Tryon St, Charlotte, NC 28206",
+		HasCar:      false,
+	},
+	{
+		ID:          "test_user_003",
+		FirstName:   "Charlie",
+		LastName:    "Davis",
+		Email:       "test.cdavis@charlotte.edu",
+		HomeAddress: "8800 J M Keynes Dr, Charlotte, NC 28262",
+		HasCar:      true,
+	},
+	{
+		ID:                     "test_user_004",
+		FirstName:              "Diana",
+		LastName:               "Prince",
+		Email:                  "test.dprince@charlotte.edu",
+		HomeAddress:            "400 South Tryon St, Charlotte, NC 28202",
+		HasCar:                 true,
+		GoogleCalendarSchedule: "https://calendar.google.com/calendar/embed?src=test.dprince%40charlotte.edu",
+	},
+	{
+		ID:          "test_user_005",
+		FirstName:   "Evan",
+		LastName:    "Wright",
+		Email:       "test.ewright@charlotte.edu",
+		HomeAddress: "9500 JW Clay Blvd, Charlotte, NC 28262",
+		HasCar:      false,
+	},
+	{
+		ID:          "test_user_006",
+		FirstName:   "Fiona",
+		LastName:    "Gallagher",
+		Email:       "test.fgallagher@charlotte.edu",
+		HomeAddress: "1300 South Blvd, Charlotte, NC 28203",
+		HasCar:      true,
+	},
+	{
+		ID:                     "test_user_007",
+		FirstName:              "George",
+		LastName:               "Harris",
+		Email:                  "test.gharris@charlotte.edu",
+		HomeAddress:            "600 W Trade St, Charlotte, NC 28202",
+		HasCar:                 true,
+		GoogleCalendarSchedule: "https://calendar.google.com/calendar/embed?src=test.gharris%40charlotte.edu",
+	},
+	{
+		ID:          "test_user_008",
+		FirstName:   "Hannah",
+		LastName:    "Lee",
+		Email:       "test.hlee@charlotte.edu",
+		HomeAddress: "2900 Eastway Dr, Charlotte, NC 28205",
+		HasCar:      false,
+	},
+	{
+		ID:          "test_user_009",
+		FirstName:   "Isaac",
+		LastName:    "Martin",
+		Email:       "test.imartin@charlotte.edu",
+		HomeAddress: "200 S Cedar St, Charlotte, NC 28202",
+		HasCar:      true,
+	},
+	{
+		ID:          "test_user_010",
+		FirstName:   "Julia",
+		LastName:    "Nguyen",
+		Email:       "test.jnguyen@charlotte.edu",
+		HomeAddress: "5100 Park Rd, Charlotte, NC 28209",
+		HasCar:      false,
+	},
+	{
+		ID:                     "test_user_011",
+		FirstName:              "Kevin",
+		LastName:               "Owens",
+		Email:                  "test.kowens@charlotte.edu",
+		HomeAddress:            "5400 Central Ave, Charlotte, NC 28205",
+		HasCar:                 true,
+		GoogleCalendarSchedule: "https://calendar.google.com/calendar/embed?src=test.kowens%40charlotte.edu",
+	},
+	{
+		ID:          "test_user_012",
+		FirstName:   "Laura",
+		LastName:    "Patel",
+		Email:       "test.lpatel@charlotte.edu",
+		HomeAddress: "7700 Pineville-Matthews Rd, Charlotte, NC 28226",
+		HasCar:      false,
+	},
+	{
+		ID:          "test_user_013",
+		FirstName:   "Michael",
+		LastName:    "Quinn",
+		Email:       "test.mquinn@charlotte.edu",
+		HomeAddress: "2600 W Mallard Creek Church Rd, Charlotte, NC 28262",
+		HasCar:      true,
+	},
+}
+
+// testMessage is a message before it gets a real time. ago is how long before
+// the script runs it was "sent", so conversations always look recent.
+type testMessage struct {
+	id         string
+	senderID   string
+	receiverID string
+	content    string
+	ago        time.Duration
+}
+
+// Riders without cars (002, 005, 008) asking drivers (001, 003, 004) for rides.
+var testMessages = []testMessage{
+	{"seed_msg_001", "test_user_002", "test_user_001", "Hey! Are you driving to campus Monday morning?", 26 * time.Hour},
+	{"seed_msg_002", "test_user_001", "test_user_002", "Yeah, leaving around 8:15. Want a ride?", 25 * time.Hour},
+	{"seed_msg_003", "test_user_002", "test_user_001", "That would be great, thanks! I'm on N Tryon.", 24 * time.Hour},
+	{"seed_msg_004", "test_user_001", "test_user_002", "No problem, I'll text you when I'm close.", 23 * time.Hour},
+
+	{"seed_msg_005", "test_user_005", "test_user_003", "Do you have room for one more on Wednesdays?", 5 * time.Hour},
+	{"seed_msg_006", "test_user_003", "test_user_005", "Sure, my class is at 10 so I head out at 9:30.", 4 * time.Hour},
+
+	{"seed_msg_007", "test_user_008", "test_user_004", "Hi Diana, any chance you're going home after 5 today?", 30 * time.Minute},
+}
 
 func main() {
 	if err := run(); err != nil {
@@ -41,151 +200,109 @@ func run() error {
 		firebaseDBURL = defaultFirebaseDBURL
 	}
 
+	password := os.Getenv("SEED_PASSWORD")
+	if password == "" {
+		password = defaultTestPassword
+	}
+	if len(password) < 6 {
+		return fmt.Errorf("SEED_PASSWORD must be at least 6 characters")
+	}
+
 	credBytes, err := os.ReadFile(firebaseConfigFile)
 	if err != nil {
 		return fmt.Errorf("failed to read service account file %s: %w", firebaseConfigFile, err)
 	}
 
+	// Same as the backend: only accept a service account file, not any kind of credential.
+	opt := option.WithAuthCredentialsJSON(option.ServiceAccount, credBytes)
 	conf := &firebase.Config{DatabaseURL: firebaseDBURL}
-	app, err := firebase.NewApp(ctx, conf, option.WithCredentialsJSON(credBytes))
+	app, err := firebase.NewApp(ctx, conf, opt)
 	if err != nil {
 		return fmt.Errorf("error initializing Firebase app: %w", err)
 	}
 
-	db, err := app.Database(ctx)
+	dbClient, err := app.Database(ctx)
 	if err != nil {
 		return fmt.Errorf("error initializing database client: %w", err)
 	}
 
-	testUsers := []User{
-		{
-			ID:                     "test_user_001",
-			FirstName:              "Alice",
-			LastName:               "Smith",
-			Email:                  "asmith@charlotte.edu",
-			HomeAddress:            "9201 University City Blvd, Charlotte, NC 28223",
-			HasCar:                 true,
-			GoogleCalendarSchedule: "https://calendar.google.com/calendar/embed?src=asmith%40charlotte.edu",
-		},
-		{
-			ID:                     "test_user_002",
-			FirstName:              "Bob",
-			LastName:               "Johnson",
-			Email:                  "bjohnson@uncc.edu",
-			HomeAddress:            "1000 N Tryon St, Charlotte, NC 28206",
-			HasCar:                 false,
-			GoogleCalendarSchedule: "",
-		},
-		{
-			ID:                     "test_user_003",
-			FirstName:              "Charlie",
-			LastName:               "Davis",
-			Email:                  "cdavis@charlotte.edu",
-			HomeAddress:            "8800 J M Keynes Dr, Charlotte, NC 28262",
-			HasCar:                 true,
-			GoogleCalendarSchedule: "",
-		},
-		{
-			ID:                     "test_user_004",
-			FirstName:              "Diana",
-			LastName:               "Prince",
-			Email:                  "dprince@charlotte.edu",
-			HomeAddress:            "400 South Tryon St, Charlotte, NC 28202",
-			HasCar:                 true,
-			GoogleCalendarSchedule: "https://calendar.google.com/calendar/embed?src=dprince%40charlotte.edu",
-		},
-		{
-			ID:                     "test_user_005",
-			FirstName:              "Evan",
-			LastName:               "Wright",
-			Email:                  "ewright@charlotte.edu",
-			HomeAddress:            "9500 JW Clay Blvd, Charlotte, NC 28262",
-			HasCar:                 false,
-			GoogleCalendarSchedule: "",
-		},
-		{
-			ID:                     "test_user_006",
-			FirstName:              "Fiona",
-			LastName:               "Gallagher",
-			Email:                  "fgallagher@charlotte.edu",
-			HomeAddress:            "1300 South Blvd, Charlotte, NC 28203",
-			HasCar:                 true,
-			GoogleCalendarSchedule: "",
-		},
-		{
-			ID:                     "test_user_007",
-			FirstName:              "George",
-			LastName:               "Harris",
-			Email:                  "gharris@charlotte.edu",
-			HomeAddress:            "600 W Trade St, Charlotte, NC 28202",
-			HasCar:                 true,
-			GoogleCalendarSchedule: "https://calendar.google.com/calendar/embed?src=gharris%40charlotte.edu",
-		},
-		{
-			ID:                     "test_user_008",
-			FirstName:              "Hannah",
-			LastName:               "Lee",
-			Email:                  "hlee@charlotte.edu",
-			HomeAddress:            "2900 Eastway Dr, Charlotte, NC 28205",
-			HasCar:                 false,
-			GoogleCalendarSchedule: "",
-		},
-		{
-			ID:                     "test_user_009",
-			FirstName:              "Isaac",
-			LastName:               "Martin",
-			Email:                  "imartin@charlotte.edu",
-			HomeAddress:            "200 S Cedar St, Charlotte, NC 28202",
-			HasCar:                 true,
-			GoogleCalendarSchedule: "",
-		},
-		{
-			ID:                     "test_user_010",
-			FirstName:              "Julia",
-			LastName:               "Nguyen",
-			Email:                  "jnguyen@charlotte.edu",
-			HomeAddress:            "5100 Park Rd, Charlotte, NC 28209",
-			HasCar:                 false,
-			GoogleCalendarSchedule: "",
-		},
-		{
-			ID:                     "test_user_011",
-			FirstName:              "Kevin",
-			LastName:               "Owens",
-			Email:                  "kowens@charlotte.edu",
-			HomeAddress:            "5400 Central Ave, Charlotte, NC 28205",
-			HasCar:                 true,
-			GoogleCalendarSchedule: "https://calendar.google.com/calendar/embed?src=kowens%40charlotte.edu",
-		},
-		{
-			ID:                     "test_user_012",
-			FirstName:              "Laura",
-			LastName:               "Patel",
-			Email:                  "lpatel@charlotte.edu",
-			HomeAddress:            "7700 Pineville-Matthews Rd, Charlotte, NC 28226",
-			HasCar:                 false,
-			GoogleCalendarSchedule: "",
-		},
-		{
-			ID:                     "test_user_013",
-			FirstName:              "Michael",
-			LastName:               "Quinn",
-			Email:                  "mquinn@charlotte.edu",
-			HomeAddress:            "2600 W Mallard Creek Church Rd, Charlotte, NC 28262",
-			HasCar:                 true,
-			GoogleCalendarSchedule: "",
-		},
+	authClient, err := app.Auth(ctx)
+	if err != nil {
+		return fmt.Errorf("error initializing auth client: %w", err)
 	}
 
 	for _, user := range testUsers {
-		ref := db.NewRef("users").Child(user.ID)
+		if err := seedLogin(ctx, authClient, user, password); err != nil {
+			return err
+		}
+
+		ref := dbClient.NewRef("users").Child(user.ID)
 		if err := ref.Set(ctx, user); err != nil {
 			return fmt.Errorf("failed to save user %s: %w", user.ID, err)
 		}
-		fmt.Printf("Successfully added user: %s %s (%s)\n", user.FirstName, user.LastName, user.Email)
+		fmt.Printf("Seeded user: %s %s (%s)\n", user.FirstName, user.LastName, user.Email)
 	}
 
-	fmt.Println("All test users seeded successfully.")
+	if err := seedMessages(ctx, dbClient); err != nil {
+		return err
+	}
+
+	fmt.Println()
+	fmt.Printf("Seeded %d users and %d messages.\n", len(testUsers), len(testMessages))
+	fmt.Printf("Log in as any of them with their email and the password %q.\n", password)
+	return nil
+}
+
+// seedLogin makes a Firebase login for the user with the same ID as their
+// profile, so logging in as them loads their profile. If the login already
+// exists it's reset to match.
+func seedLogin(ctx context.Context, authClient *auth.Client, user User, password string) error {
+	displayName := user.FirstName + " " + user.LastName
+
+	_, err := authClient.GetUser(ctx, user.ID)
+	if auth.IsUserNotFound(err) {
+		newUser := (&auth.UserToCreate{}).
+			UID(user.ID).
+			Email(user.Email).
+			Password(password).
+			DisplayName(displayName)
+		if _, err := authClient.CreateUser(ctx, newUser); err != nil {
+			return fmt.Errorf("failed to create login for %s (%s): %w", user.ID, user.Email, err)
+		}
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("failed to look up login for %s: %w", user.ID, err)
+	}
+
+	update := (&auth.UserToUpdate{}).
+		Email(user.Email).
+		Password(password).
+		DisplayName(displayName)
+	if _, err := authClient.UpdateUser(ctx, user.ID, update); err != nil {
+		return fmt.Errorf("failed to update login for %s (%s): %w", user.ID, user.Email, err)
+	}
+	return nil
+}
+
+// seedMessages saves the test conversations. Each message has a fixed ID, so
+// running the script again replaces them instead of adding duplicates.
+func seedMessages(ctx context.Context, dbClient *db.Client) error {
+	now := time.Now().UTC()
+	messagesRef := dbClient.NewRef("messages")
+
+	for _, m := range testMessages {
+		message := Message{
+			ID:         m.id,
+			SenderID:   m.senderID,
+			ReceiverID: m.receiverID,
+			Content:    m.content,
+			SentAt:     now.Add(-m.ago),
+		}
+		if err := messagesRef.Child(message.ID).Set(ctx, message); err != nil {
+			return fmt.Errorf("failed to save message %s: %w", message.ID, err)
+		}
+	}
 	return nil
 }
 

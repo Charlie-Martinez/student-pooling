@@ -11,6 +11,11 @@ All optional since each falls back to a default anyways.
 | `PORT`                          | `8080`                                                                                    |
 | `REQUIRE_LOGIN`                 | off, which means dev mode (see [Testing without logging in](#testing-without-logging-in)) |
 
+You usually don't set these by hand. From the project root, `make start-test`
+runs the server in dev mode and `make start-prod` runs it with
+`REQUIRE_LOGIN=true`. From `backend/`, `make run` and `make run-prod` do the
+same for just the server.
+
 ## How login works
 
 Each person has two records which are linked by the ID Firebase gives their account
@@ -23,11 +28,15 @@ Each person has two records which are linked by the ID Firebase gives their acco
 
 Step by step:
 
-1. **Sign up.** The app creates the Firebase account with a `charlotte.edu` or
-   `uncc.edu` email and a password.
-2. **Log in.** The app sends the email and password to Firebase. If they match
+1. **Sign up.** The sign up screen creates the Firebase account with a
+   `charlotte.edu` or `uncc.edu` email and a password (at least 6 characters).
+   Firebase logs the new account in right away.
+2. **Log in.** The login screen sends the email and password to Firebase. If they match
    Firebase gives the app a **login token** which is a signed pass that says who the
    person is. If they don't match, there's no token and the app shows an error.
+   - `frontend/src/lib/auth-context.tsx` keeps track of whether someone is
+     logged in, and `frontend/src/app/_layout.tsx` uses that to show either the
+     login screens or the tabs. Nobody can reach the tabs without logging in.
 3. **Send the token.** Every request to the server includes the token in a
    header: `Authorization: Bearer <token>`.
 4. **Check the token.** The server runs `getSignedInUser` (`backend/src/auth.go`):
@@ -36,14 +45,17 @@ Step by step:
      must show a `charlotte.edu` or `uncc.edu` email.
 5. **Load the profile.** The app calls `GET /users/me`. The server takes the ID
    from the token and reads `users/{uid}` from the database.
-   - No profile yet gives `404` and the app shows a form and sends it to `POST /users`.
+   - No profile yet currently comes back as a `200` with empty fields. The plan
+     is for it to give a `404` (the check is commented out in
+     `getMyUserHandler`) so the app can show a form that sends it to
+     `POST /users`, but that form doesn't exist yet.
 6. **Share it across screens.** `frontend/src/lib/user-context.tsx` loads the
    profile once and every screen reads it from there, so switching screens
    doesn't reload anything.
 7. **Stay logged in.** Tokens expire after about an hour and the Firebase
    library gets a new one. Closing and reopening the app keeps you logged in.
 8. **Log out.** Firebase forgets the token and the app goes back to the login
-   screen.
+   screen. `useAuth().signOut()` does this, but there's no log out button yet.
 
 The server never trusts an ID or email sent in a request body, because anyone
 can send a request. It only trusts what's inside the token (except in dev mode,
@@ -63,7 +75,8 @@ below).
 By default the server runs in **dev mode**, so you can test endpoints without logging in:
 
 - No `Authorization` header: you act as the demo user already in the database
-  (`defaultDevUserID` in `backend/src/auth.go`). This is what the app uses for now.
+  (`defaultDevUserID` in `backend/src/auth.go`). The app always sends a real
+  login token now, so this is only for testing with `curl` and similar tools.
 - `Authorization: Dev alice`: you act as a test user called `alice`. Use
   different names to test with more than one person.
 - Real login tokens from the app still work the same as always.
@@ -72,8 +85,9 @@ By default the server runs in **dev mode**, so you can test endpoints without lo
 curl.exe -H "Authorization: Dev alice" http://localhost:8080/api/users/me
 ```
 
-To require real logins, start the server with `REQUIRE_LOGIN` set to `true`.
-In PowerShell (it lasts until you close that terminal):
+To require real logins, run `make start-prod` from the project root, or start
+the server yourself with `REQUIRE_LOGIN` set to `true`. In PowerShell (it lasts
+until you close that terminal):
 
 ```powershell
 $env:REQUIRE_LOGIN="true"
@@ -88,17 +102,18 @@ we ever deploy or anyone could act as any user.
 All prefixed with `/api`, JSON in and out. More endpoints to come.
 Everything except `/health` needs a login token (`Authorization: Bearer <token>`),
 unless the server is in dev mode (which it is by default).
-See [How login works] above.
+See [How login works](#how-login-works) above.
 
-GET /health
-
-GET /users/me Get your own profile
-PUT /users/me Replace your own profile
-GET /users/{userID} Get one user
-POST /users Create your profile
-
-POST /messages Send a message
-GET /messages/{userA}/{userB} Conversation between two users
+| Method | Path                            | What it does                                                    |
+| ------ | ------------------------------- | --------------------------------------------------------------- |
+| GET    | `/health`                       | Checks the server is up                                         |
+| GET    | `/users/me`                     | Get your own profile                                            |
+| PUT    | `/users/me`                     | Replace your own profile                                        |
+| GET    | `/users/me/calendars`           | Your Google calendars and their events (see [below](#google-calendar)) |
+| GET    | `/users/{userID}`               | Get one user                                                    |
+| POST   | `/users`                        | Create your profile                                             |
+| POST   | `/messages`                     | Send a message                                                  |
+| GET    | `/messages/{userA}/{userB}`     | Conversation between two users (you have to be one of them)     |
 
 A user generally looks like:
 
@@ -109,12 +124,65 @@ A user generally looks like:
   "lastName": "Doe",
   "email": "john@charlotte.edu",
   "homeAddress": "123 Main St",
-  "hasCar": true
+  "hasCar": true,
+  "googleCalendarSchedule": ""
 }
 ```
 
 Emails must end in `@charlotte.edu` or `@uncc.edu`. User ID and email come from
 the login. Message IDs and timestamps are auto generated.
+
+### Google Calendar
+
+`GET /users/me/calendars` reads the signed in person's Google Calendar live
+from Google. Nothing is saved in our database.
+
+The Firebase login token can't read Google Calendar, so this endpoint needs a
+second token: a **Google access token** with the
+`https://www.googleapis.com/auth/calendar.readonly` scope, sent in its own header.
+The app gets that token when someone signs in with Google, which isn't built yet,
+so for now you can only test this with a token from somewhere like Google's
+[OAuth Playground](https://developers.google.com/oauthplayground/).
+
+```bash
+curl.exe -H "X-Google-Access-Token: <google token>" "http://localhost:8080/api/users/me/calendars?start=2026-10-05T00:00:00Z&end=2026-10-12T00:00:00Z"
+```
+
+- `start` and `end` are optional RFC3339 times. With neither you get the next
+  7 days. The longest range is 31 days.
+- Only calendars the person has turned on in Google Calendar are included, plus
+  their main calendar. Cancelled events are left out.
+- Repeating events (like a class every Tuesday) come back as one event per day.
+- With `REQUIRE_LOGIN=true` the Google account has to match the logged in
+  email, or you get a `403`.
+- Google access tokens expire after about an hour. An expired one gives a `401`
+  with "Google access token is invalid or expired". The app should get a new
+  Google token when it sees that, not log the person out.
+
+It returns a list of calendars:
+
+```json
+[
+  {
+    "id": "john@charlotte.edu",
+    "name": "john@charlotte.edu",
+    "primary": true,
+    "events": [
+      {
+        "id": "abc123",
+        "summary": "ITSC 3155",
+        "location": "Woodward 106",
+        "start": "2026-10-06T14:30:00-04:00",
+        "end": "2026-10-06T15:45:00-04:00",
+        "allDay": false,
+        "busy": true
+      }
+    ]
+  }
+]
+```
+
+`busy` is `false` when the event is marked "Free" in Google Calendar.
 
 ## Quick test
 

@@ -1,5 +1,6 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
+  ActivityIndicator,
   Text,
   TextInput,
   TouchableOpacity,
@@ -9,10 +10,49 @@ import {
 } from 'react-native';
 
 import { colors } from '@/constants/colors';
+import { getAuthErrorMessage, isSchoolEmail, useAuth } from '@/lib/auth-context';
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 
 export default function SignUp() {
   const router = useRouter();
+  const { signUp } = useAuth();
+
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  async function handleSignUp() {
+    if (!email.trim() || !password || !confirmPassword) {
+      setError('Fill in every field.');
+      return;
+    }
+    if (!isSchoolEmail(email)) {
+      setError('Use your charlotte.edu or uncc.edu email.');
+      return;
+    }
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters.');
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError('Passwords do not match.');
+      return;
+    }
+
+    setError('');
+    setSubmitting(true);
+    try {
+      // Firebase logs the new account in right away, so app/_layout.tsx
+      // moves to the tabs by itself.
+      await signUp(email, password);
+    } catch (err) {
+      setError(getAuthErrorMessage(err));
+      setSubmitting(false);
+    }
+  }
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
@@ -31,29 +71,46 @@ export default function SignUp() {
             autoComplete="email"
             autoCapitalize="none"
             style={styles.input}
+            value={email}
+            onChangeText={setEmail}
           />
 
           <TextInput
             placeholder="Password"
             placeholderTextColor={colors.textLight}
-            autoComplete="password"
+            autoComplete="new-password"
             secureTextEntry
             autoCapitalize="none"
             style={styles.input}
+            value={password}
+            onChangeText={setPassword}
           />
 
           <TextInput
             placeholder="Confirm Password"
             placeholderTextColor={colors.textLight}
-            autoComplete="password"
+            autoComplete="new-password"
             secureTextEntry
             autoCapitalize="none"
             style={styles.input}
+            value={confirmPassword}
+            onChangeText={setConfirmPassword}
+            onSubmitEditing={handleSignUp}
           />
         </View>
 
-        <TouchableOpacity style={styles.button}>
-          <Text style={styles.buttonText}>Sign up</Text>
+        {error ? <Text style={styles.errorText}>{error}</Text> : null}
+
+        <TouchableOpacity
+          style={[styles.button, submitting && styles.buttonDisabled]}
+          onPress={handleSignUp}
+          disabled={submitting}
+        >
+          {submitting ? (
+            <ActivityIndicator color={colors.white} />
+          ) : (
+            <Text style={styles.buttonText}>Sign up</Text>
+          )}
         </TouchableOpacity>
 
         <TouchableOpacity onPress={() => router.push('/(auth)/login')}>
@@ -119,6 +176,15 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  buttonDisabled: {
+    opacity: 0.6,
+  },
+  errorText: {
+    color: colors.red,
+    fontSize: 15,
+    marginBottom: 20,
+    textAlign: 'center',
   },
   buttonText: {
     color: colors.white,
