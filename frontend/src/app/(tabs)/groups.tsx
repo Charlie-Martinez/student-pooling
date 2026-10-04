@@ -1,5 +1,5 @@
 import { Feather } from '@expo/vector-icons';
-import { Link } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -22,6 +22,7 @@ import { useUser } from '@/lib/user-context';
  * it (app/group/[groupId].tsx).
  */
 export default function GroupsScreen() {
+  const router = useRouter();
   const { user } = useUser();
   const { groups, loading, error, reload } = useGroups();
   const [refreshing, setRefreshing] = useState(false);
@@ -43,12 +44,15 @@ export default function GroupsScreen() {
           <Text style={styles.subtitle}>Your carpool groups</Text>
         </View>
 
-        <Link href="/create-group" asChild>
-          <Pressable style={({ pressed }) => [styles.startButton, pressed && styles.pressed]}>
-            <Feather name="plus" size={18} color={colors.white} />
-            <Text style={styles.startButtonText}>Start a group</Text>
-          </Pressable>
-        </Link>
+        {/* Not a <Link asChild>: it drops a style written as a function, like
+            this pressed style, so the button would lose its look. */}
+        <Pressable
+          style={({ pressed }) => [styles.startButton, pressed && styles.pressed]}
+          onPress={() => router.push('/create-group')}
+        >
+          <Feather name="plus" size={18} color={colors.white} />
+          <Text style={styles.startButtonText}>Start a group</Text>
+        </Pressable>
 
         {loading ? (
           <ActivityIndicator color={colors.green} />

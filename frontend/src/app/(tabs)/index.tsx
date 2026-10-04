@@ -1,5 +1,5 @@
 import { Feather } from '@expo/vector-icons';
-import { Link } from 'expo-router';
+import { Link, useRouter } from 'expo-router';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -14,6 +14,7 @@ import { useUser } from '@/lib/user-context';
  */
 export default function HomeScreen() {
   const { user, loading, error } = useUser();
+  const router = useRouter();
 
   if (loading) {
     return (
@@ -47,16 +48,17 @@ export default function HomeScreen() {
             <Text style={styles.greeting}>Hey, {user.firstName}!</Text>
             <Text style={styles.greetingSmall}>Ready to share a ride today?</Text>
           </View>
-          <Link href="/profile" asChild>
-            <Pressable
-              style={({ pressed }) => [styles.avatar, pressed && styles.avatarPressed]}
-              accessibilityRole="button"
-              accessibilityLabel="Your profile"
-              hitSlop={8}
-            >
-              <Text style={styles.avatarLetter}>{user.firstName[0]}</Text>
-            </Pressable>
-          </Link>
+          {/* Not a <Link asChild>: it drops a style written as a function, like
+              this pressed style, so the circle wouldn't show. */}
+          <Pressable
+            style={({ pressed }) => [styles.avatar, pressed && styles.avatarPressed]}
+            onPress={() => router.navigate('/profile')}
+            accessibilityRole="button"
+            accessibilityLabel="Your profile"
+            hitSlop={8}
+          >
+            <Text style={styles.avatarLetter}>{user.firstName[0]}</Text>
+          </Pressable>
         </View>
 
         {/* The hero card which is empty for now until groups exist in the backend. */}
