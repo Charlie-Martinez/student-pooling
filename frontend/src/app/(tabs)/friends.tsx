@@ -32,8 +32,10 @@ const SEARCH_DELAY_MS = 300;
 
 const emptyFriends: FriendsList = { friends: [], incoming: [], outgoing: [] };
 
-// Search for people, handle friend requests, and see your friends. From a
-// friend you can message them, add them to a group, or remove them.
+/**
+ * Search for people, handle friend requests, and see your friends. From a
+ * friend you can message them, add them to a group, or remove them.
+ */
 export default function FriendsScreen() {
   const router = useRouter();
 

@@ -1,14 +1,23 @@
-// UNCC theme colors to use throughout the app to stay on theme
-
+/** UNC Charlotte theme colors. Use these instead of hex codes so the app stays on theme. */
 export const colors = {
-  green: '#005035',      // Charlotte Green
-  gold: '#A49665',       // Niner Gold
-  background: '#F4F6F5', // page background
-  white: '#FFFFFF',      // cards
-  greenTint: '#E6EDEA',  // light green backing
-  goldTint: '#F5F3ED',   // light gold backing
-  border: '#E2E8E5',     // card outlines
-  text: '#111111',       // main text
-  textLight: '#555F5C',  // secondary text
-  red: '#B3261E',        // error messages and log out
+  /** Charlotte Green. Main buttons, titles and icons. */
+  green: '#005035',
+  /** Niner Gold. Small highlights, like the Owner badge. */
+  gold: '#A49665',
+  /** Page background. */
+  background: '#F4F6F5',
+  /** Cards. */
+  white: '#FFFFFF',
+  /** Light green backing, like text boxes and pressed rows. */
+  greenTint: '#E6EDEA',
+  /** Light gold backing. */
+  goldTint: '#F5F3ED',
+  /** Card outlines. */
+  border: '#E2E8E5',
+  /** Main text. */
+  text: '#111111',
+  /** Secondary text, like emails and timestamps. */
+  textLight: '#555F5C',
+  /** Error messages and things that can't be undone, like log out and delete. */
+  red: '#B3261E',
 };

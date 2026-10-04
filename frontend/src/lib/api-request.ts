@@ -6,11 +6,22 @@
 import { API_URL } from './api';
 import { auth } from './firebase';
 
-// Thrown when the server answers with an error. status is the HTTP status, so
-// callers can tell apart things like "not found" (404) and "not allowed" (403).
+/**
+ * Thrown by {@link apiRequest} when the server answers with an error.
+ *
+ * @example
+ * if (err instanceof ApiError && err.status === 404) {
+ *   // not found, rather than something going wrong
+ * }
+ */
 export class ApiError extends Error {
+  /** The HTTP status, like 404 (not found) or 403 (not allowed). */
   status: number;
 
+  /**
+   * @param message - The server's own error text when it sends one.
+   * @param status - The HTTP status.
+   */
   constructor(message: string, status: number) {
     super(message);
     this.name = 'ApiError';
@@ -19,14 +30,24 @@ export class ApiError extends Error {
 }
 
 type RequestOptions = {
+  /** Defaults to GET. */
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
-  body?: unknown; // sent as JSON
+  /** Sent as JSON. */
+  body?: unknown;
 };
 
-// Calls the API and returns the JSON it sends back. Throws an Error if nobody
-// is logged in or the network fails, and an ApiError if the server answers
-// with an error. The ApiError's message is the server's own error text when it
-// sends one.
+/**
+ * Calls the Go API as the logged in person and returns the JSON it sends back.
+ *
+ * @param path - Everything after `/api`, like `/groups` or `/users/search?q=al`.
+ * @returns The response body, or `undefined` for a `204 No Content`.
+ * @throws {@link ApiError} if the server answers with an error status.
+ * @throws Error if nobody is logged in or the network fails.
+ *
+ * @example
+ * const groups = await apiRequest<Group[]>('/groups');
+ * await apiRequest('/groups', { method: 'POST', body: { name: 'Carpool' } });
+ */
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const firebaseUser = auth.currentUser;
   if (!firebaseUser) {

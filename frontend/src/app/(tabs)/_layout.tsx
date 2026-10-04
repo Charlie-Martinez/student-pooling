@@ -6,6 +6,11 @@ import { CreateProfile } from '@/components/create-profile';
 import { colors } from '@/constants/colors';
 import { UserProvider, useUser } from '@/lib/user-context';
 
+/**
+ * The bottom tabs: Home, Find Ride, Groups, Messages and Friends. Profile is
+ * here too but hidden from the bar. Loads the signed in person's profile for
+ * all of them (see UserProvider).
+ */
 export default function TabLayout() {
   return (
     <UserProvider>

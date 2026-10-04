@@ -3,7 +3,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { colors } from '@/constants/colors';
 
-// Placeholder. Needs the group endpoints before it can do anything real.
+/**
+ * Placeholder for browsing carpool groups going your way. Can build on the
+ * group endpoints (see backend/src/groups.go) once groups have routes and times.
+ */
 export default function FindRideScreen() {
   return (
     <SafeAreaView style={styles.page}>

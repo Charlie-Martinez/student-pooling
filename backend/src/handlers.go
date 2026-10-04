@@ -16,16 +16,23 @@ import (
 	"google.golang.org/api/option"
 )
 
+// User is someone's profile, saved at users/{id}. Other people see a
+// PublicUser instead, which leaves out the home address.
 type User struct {
-	ID                     string `json:"id"`
-	FirstName              string `json:"firstName"`
-	LastName               string `json:"lastName"`
-	Email                  string `json:"email"`
-	HomeAddress            string `json:"homeAddress"`
-	HasCar                 bool   `json:"hasCar"`
+	ID        string `json:"id"`
+	FirstName string `json:"firstName"`
+	LastName  string `json:"lastName"`
+	// Email always comes from the login token and is a charlotte.edu or
+	// uncc.edu address (see validateUser).
+	Email       string `json:"email"`
+	HomeAddress string `json:"homeAddress"`
+	HasCar      bool   `json:"hasCar"`
+	// GoogleCalendarSchedule is an optional link to their calendar. The live
+	// calendar comes from getMyCalendarsHandler instead.
 	GoogleCalendarSchedule string `json:"googleCalendarSchedule"`
 }
 
+// Message is one chat message, saved at messages/{id}.
 type Message struct {
 	ID         string    `json:"id"`
 	SenderID   string    `json:"senderId"`
@@ -47,6 +54,8 @@ type ConversationUser struct {
 	LastName  string `json:"lastName"`
 }
 
+// Calendar is one of someone's Google calendars and its events, as
+// getMyCalendarsHandler sends it.
 type Calendar struct {
 	ID      string          `json:"id"`
 	Name    string          `json:"name"`
@@ -54,6 +63,8 @@ type Calendar struct {
 	Events  []CalendarEvent `json:"events"`
 }
 
+// CalendarEvent is one event on a Calendar. Repeating events come as one
+// CalendarEvent per day.
 type CalendarEvent struct {
 	ID       string    `json:"id"`
 	Summary  string    `json:"summary"`
@@ -72,6 +83,8 @@ const googleTokenHeader = "X-Google-Access-Token"
 // maxCalendarRange is the longest time window one request can ask for.
 const maxCalendarRange = 31 * 24 * time.Hour
 
+// healthHandler answers {"status": "ok"} so you can check the server is up.
+// It's the only endpoint that doesn't need a login.
 func healthHandler(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
@@ -111,6 +124,9 @@ func getMyUserHandler(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, user)
 }
 
+// getUserHandler returns {userID}'s profile to anyone signed in. Note that
+// this is the full User, home address included, unlike search and friends
+// which only share a PublicUser.
 func getUserHandler(w http.ResponseWriter, r *http.Request) {
 	if db == nil {
 		writeError(w, http.StatusServiceUnavailable, "Firebase database is not configured yet. Set FIREBASE_DB_URL and a valid service account file first.")
@@ -146,6 +162,9 @@ func getUserHandler(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, user)
 }
 
+// createUserHandler saves the signed in person's profile from the create
+// profile form. The ID and email come from their login token, not the body.
+// Calling it again replaces the profile.
 func createUserHandler(w http.ResponseWriter, r *http.Request) {
 	if db == nil {
 		writeError(w, http.StatusServiceUnavailable, "Firebase database is not configured yet. Set FIREBASE_DB_URL and a valid service account file first.")
@@ -183,6 +202,9 @@ func createUserHandler(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, user)
 }
 
+// updateUserHandler replaces the signed in person's whole profile with the
+// body, so send every field, not just the ones that changed. The ID and email
+// come from their login token.
 func updateUserHandler(w http.ResponseWriter, r *http.Request) {
 	if db == nil {
 		writeError(w, http.StatusServiceUnavailable, "Firebase database is not configured yet. Set FIREBASE_DB_URL and a valid service account file first.")
@@ -220,6 +242,9 @@ func updateUserHandler(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, user)
 }
 
+// createMessageHandler sends a message from the signed in person. Body:
+// {"receiverId": "...", "content": "..."}. The ID and time are filled in if
+// they're missing.
 func createMessageHandler(w http.ResponseWriter, r *http.Request) {
 	if db == nil {
 		writeError(w, http.StatusServiceUnavailable, "Firebase database is not configured yet. Set FIREBASE_DB_URL and a valid service account file first.")
@@ -267,6 +292,8 @@ func createMessageHandler(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, message)
 }
 
+// getMessagesHandler returns every message between {userA} and {userB},
+// oldest first. The signed in person has to be one of the two.
 func getMessagesHandler(w http.ResponseWriter, r *http.Request) {
 	if db == nil {
 		writeError(w, http.StatusServiceUnavailable, "Firebase database is not configured yet. Set FIREBASE_DB_URL and a valid service account file first.")
@@ -567,6 +594,9 @@ func writeGoogleError(w http.ResponseWriter, err error) {
 	writeError(w, http.StatusBadGateway, "Failed to load Google Calendar")
 }
 
+// validateUser trims spaces from every field, lowercases the email, and checks
+// the required fields are there and the email is a school one. It changes user
+// in place.
 func validateUser(user *User) error {
 	user.FirstName = strings.TrimSpace(user.FirstName)
 	user.LastName = strings.TrimSpace(user.LastName)
@@ -596,6 +626,8 @@ func validateUser(user *User) error {
 	return nil
 }
 
+// validateMessage trims spaces and checks the sender, receiver and content are
+// there. It changes message in place.
 func validateMessage(message *Message) error {
 	message.Content = strings.TrimSpace(message.Content)
 	message.SenderID = strings.TrimSpace(message.SenderID)
@@ -614,6 +646,8 @@ func validateMessage(message *Message) error {
 	return nil
 }
 
+// decodeJSON reads the request body as JSON into target. The error is safe to
+// send back to the app as is.
 func decodeJSON(w http.ResponseWriter, r *http.Request, target any) error {
 	if r.Body == nil {
 		return errors.New("request body is required")
@@ -627,6 +661,8 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, target any) error {
 	return nil
 }
 
+// writeJSON sends payload as JSON with the given status. A nil payload sends
+// no body.
 func writeJSON(w http.ResponseWriter, status int, payload any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
@@ -640,6 +676,8 @@ func writeJSON(w http.ResponseWriter, status int, payload any) {
 	}
 }
 
+// writeError sends {"error": message} with the given status. The app shows
+// message to people, so keep it readable.
 func writeError(w http.ResponseWriter, status int, message string) {
 	writeJSON(w, status, map[string]string{"error": message})
 }

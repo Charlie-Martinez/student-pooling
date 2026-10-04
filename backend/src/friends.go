@@ -40,11 +40,14 @@ type PublicUser struct {
 	Email     string `json:"email"`
 }
 
+// SearchResult is one person from searchUsersHandler, with where the signed in
+// person stands with them.
 type SearchResult struct {
 	PublicUser
 	FriendStatus string `json:"friendStatus"`
 }
 
+// FriendsResponse is what getFriendsHandler sends. Each list is sorted by name.
 type FriendsResponse struct {
 	Friends  []PublicUser `json:"friends"`
 	Incoming []PublicUser `json:"incoming"` // requests to you
@@ -58,6 +61,7 @@ type friendLists struct {
 	outgoing map[string]bool
 }
 
+// statusWith returns one of the friendStatus constants for otherID.
 func (lists friendLists) statusWith(otherID string) string {
 	switch {
 	case lists.friends[otherID]:
@@ -331,6 +335,7 @@ func makeFriends(a, b string) error {
 	})
 }
 
+// loadFriendLists reads userID's friends and requests both ways.
 func loadFriendLists(userID string) (friendLists, error) {
 	var lists friendLists
 	var err error
@@ -346,6 +351,7 @@ func loadFriendLists(userID string) (friendLists, error) {
 	return lists, nil
 }
 
+// areFriends reports whether a and b are friends.
 func areFriends(a, b string) (bool, error) {
 	var isFriend bool
 	if err := db.NewRef("friends").Child(a).Child(b).Get(ctx, &isFriend); err != nil {
@@ -395,6 +401,8 @@ func loadPublicUsers(ids map[string]bool) ([]PublicUser, error) {
 	return people, nil
 }
 
+// toPublicUser keeps only what other people can see. id is passed separately
+// because older profiles don't always have their ID saved inside them.
 func toPublicUser(id string, user User) PublicUser {
 	return PublicUser{
 		ID:        id,
@@ -404,6 +412,7 @@ func toPublicUser(id string, user User) PublicUser {
 	}
 }
 
+// fullName is the lowercase "first last" name, for sorting.
 func fullName(user PublicUser) string {
 	return strings.ToLower(user.FirstName + " " + user.LastName)
 }

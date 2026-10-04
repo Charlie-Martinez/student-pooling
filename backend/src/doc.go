@@ -1,0 +1,20 @@
+// Student_Pooling is the API server for the Student Pooling app, a carpooling
+// app for UNC Charlotte students.
+//
+// It serves a JSON API under /api, saves everything in a Firebase Realtime
+// Database, and checks Firebase login tokens on every request. See
+// backend/README.md for setup and backend/openapi.yaml for every endpoint.
+//
+// The code is split by feature:
+//
+//	main.go          starts the server and lists every route
+//	auth.go          checks login tokens (getSignedInUser)
+//	handlers.go      profiles, messages, Google Calendar, and shared helpers
+//	friends.go       search, friend requests and friends
+//	groups.go        carpool groups
+//	route_finder.go  Google Maps helpers for matching riders to drivers
+//
+// Run it from the backend folder with:
+//
+//	go run ./src
+package main

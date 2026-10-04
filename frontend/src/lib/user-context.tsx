@@ -11,15 +11,21 @@ import { type NewProfile, type User } from './api';
 import { ApiError, apiRequest } from './api-request';
 
 type UserState = {
-  user: User | null;     // the signed in person
-  needsProfile: boolean; // logged in, but hasn't filled in their profile yet
+  /** The signed in person's profile, or `null` while loading or if there isn't one. */
+  user: User | null;
+  /** Logged in, but hasn't filled in their profile yet. */
+  needsProfile: boolean;
   loading: boolean;
+  /** A message to show people if loading failed, otherwise `''`. */
   error: string;
 };
 
+/** What {@link useUser} gives back. */
 type UserContextValue = UserState & {
-  // Saves a new person's profile. Throws if the server says no, so the form
-  // can show what went wrong.
+  /**
+   * Saves a new person's profile and updates `user`. Throws if the server says
+   * no, so the form can show what went wrong.
+   */
   createProfile: (profile: NewProfile) => Promise<void>;
 };
 
@@ -32,7 +38,10 @@ const startingState: UserState = {
 
 const UserContext = createContext<UserContextValue | null>(null);
 
-// Wraps the tabs (see app/(tabs)/_layout.tsx) so every tab can read this.
+/**
+ * Loads the signed in person's profile once for everything inside it. Wraps
+ * the tabs (see app/(tabs)/_layout.tsx) so every tab can read it.
+ */
 export function UserProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<UserState>(startingState);
 
@@ -74,7 +83,14 @@ export function UserProvider({ children }: { children: ReactNode }) {
   );
 }
 
-// Screens call this to read the user so they don't have to fetch
+/**
+ * The signed in person's profile, so screens don't have to fetch it.
+ *
+ * Only works inside the tabs. Screens outside them, like the chat screen, use
+ * `auth.currentUser.uid` for the person's ID instead.
+ *
+ * @throws Error if used outside {@link UserProvider}.
+ */
 export function useUser() {
   const value = useContext(UserContext);
   if (!value) {

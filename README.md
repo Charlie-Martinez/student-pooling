@@ -178,6 +178,9 @@ make lint
 `make setup-prod` runs the same check and fails if there are any problems, so
 fix them before pushing.
 
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how we write doc comments and keep
+the API description (`backend/openapi.yaml`) up to date.
+
 ## Project layout
 
 | Folder      | What's in it                                                                                                                                |
@@ -204,5 +207,9 @@ fix them before pushing.
     `GET /api/users/me/calendars` endpoint is ready for.
 - **To Do:**
   - Find Group
+    - Suggested groups should be related to groups that have a similar schedule to yours and on your path to school (or you're on theirs)
   - Find Ride
+    - Uses route_finder.go to find rides between you and the university
   - Edit Profile
+  - Route creation in groups
+  - Notifications

@@ -17,8 +17,13 @@ import { firebaseConfig } from './firebase-config';
 
 const app = initializeApp(firebaseConfig);
 
-// AsyncStorage is the phone's storage. Saving the login there keeps people
-// logged in after they close the app.
+/**
+ * Firebase login for the phone app. Most code should use `useAuth()` from
+ * auth-context.tsx instead of this.
+ *
+ * Logins are saved in AsyncStorage (the phone's storage), which keeps people
+ * logged in after they close the app.
+ */
 export const auth = initializeAuth(app, {
   persistence: getReactNativePersistence(AsyncStorage),
 });

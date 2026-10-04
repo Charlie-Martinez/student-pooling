@@ -1,7 +1,3 @@
-// One group in a list: its name, who's in it, and who owns it. Tapping it
-// opens the group's screen (app/group/[groupId].tsx). Used on Home and the
-// Groups tab.
-
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -9,6 +5,13 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors } from '@/constants/colors';
 import { type Group } from '@/lib/api';
 
+/**
+ * One group in a list: its name, who's in it, and who owns it. Tapping it
+ * opens the group's screen (app/group/[groupId].tsx). Used on Home and the
+ * Groups tab.
+ *
+ * @param myId - The signed in person's ID, to show "You own this".
+ */
 export function GroupCard({ group, myId }: { group: Group; myId: string }) {
   const router = useRouter();
 

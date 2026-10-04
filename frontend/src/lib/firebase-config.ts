@@ -5,6 +5,7 @@
 // because the database rules and our Go server do the protecting.
 // Analytics' measurementId is left out on purpose since we don't use Analytics.
 
+/** Settings for our Firebase project. Safe to have in code (see above). */
 export const firebaseConfig = {
   apiKey: 'AIzaSyBQS7A75QmB_1g1FbboE8C5y0OqCK5ZJJ4',
   authDomain: 'studentpoolingtest.firebaseapp.com',

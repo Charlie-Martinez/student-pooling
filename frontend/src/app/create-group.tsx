@@ -20,9 +20,11 @@ import { apiRequest } from '@/lib/api-request';
 // Same limit as maxGroupNameLength in backend/src/groups.go.
 const MAX_GROUP_NAME_LENGTH = 60;
 
-// Make a carpool group and pick which friends to add. Opened from "Start a
-// Group" on the Home tab. You become the group's owner, so you're the one who
-// can add more people later.
+/**
+ * Make a carpool group and pick which friends to add. Opened from "Start a
+ * Group" on the Home tab. You become the group's owner, so you're the one who
+ * can add more people later.
+ */
 export default function CreateGroupScreen() {
   const router = useRouter();
 

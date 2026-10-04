@@ -99,7 +99,10 @@ we ever deploy or anyone could act as any user.
 
 ## Endpoints
 
-All prefixed with `/api`, JSON in and out. More endpoints to come.
+All prefixed with `/api`, JSON in and out. This is the overview. The full
+details of every endpoint (request and response shapes, every error code) are
+in [openapi.yaml](openapi.yaml). See [CONTRIBUTING.md](../CONTRIBUTING.md) for
+how to view it as a web page.
 Everything except `/health` needs a login token (`Authorization: Bearer <token>`),
 unless the server is in dev mode (which it is by default).
 See [How login works](#how-login-works) above.

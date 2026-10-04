@@ -8,17 +8,33 @@ import (
 	"googlemaps.github.io/maps"
 )
 
+// WaypointResult is how far out of the way one pickup point is, from
+// FindPeopleNearUser.
 type WaypointResult struct {
-	Location      string
+	// Location is the point as it was passed in.
+	Location string
+	// DetourMinutes is how many minutes stopping here adds to the drive.
 	DetourMinutes float64
+	// IsWithinLimit is whether DetourMinutes is at most the limit asked for.
 	IsWithinLimit bool
 }
 
+// FastestRouteResult is the best order to make pickups in, from
+// FindFastestRoute.
 type FastestRouteResult struct {
+	// Locations are the points in the order to visit them.
 	Locations []string
-	Duration  time.Duration
+	// Duration is the whole drive, start to end, with every stop.
+	Duration time.Duration
 }
 
+// FindPeopleNearUser works out how many minutes each point would add to a
+// drive from start to end, by comparing start -> point -> end against driving
+// straight there. Use it to find riders worth picking up.
+//
+// start, end and points can be anything Google Maps understands, like
+// addresses. It returns one WaypointResult per point, in the same order.
+// It makes three Google Maps API calls however many points there are.
 func FindPeopleNearUser(
 	apiKey string,
 	start string,
@@ -85,6 +101,9 @@ func FindPeopleNearUser(
 	return results, nil
 }
 
+// FindFastestRoute finds the quickest order to stop at every point on a drive
+// from start to end, using Google Maps' route optimizing. It supports at most
+// 5 points and returns an error for more.
 func FindFastestRoute(
 	apiKey string,
 	start string,

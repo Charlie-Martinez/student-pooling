@@ -1,0 +1,721 @@
+openapi: 3.1.0
+info:
+  title: Student Pooling API
+  version: 0.1.0
+  license:
+    name: MIT
+    identifier: MIT
+  description: |
+    The Go API behind the Student Pooling app, a carpooling app for UNC
+    Charlotte students. Everything is JSON. Errors always look like
+    `{"error": "..."}`, and the message is safe to show people.
+
+    **Logging in.** Every endpoint except `/health` needs the Firebase login
+    token the app gets when someone logs in, sent as
+    `Authorization: Bearer <token>`. Only `charlotte.edu` and `uncc.edu`
+    emails are let in. See "How login works" in backend/README.md.
+
+    **Dev mode.** Unless the server runs with `REQUIRE_LOGIN=true`, you can
+    skip the token: no `Authorization` header acts as the demo user, and
+    `Authorization: Dev <userID>` acts as that user (like `Dev test_user_001`).
+
+    Keep this file in step with backend/src when endpoints change.
+servers:
+  - url: http://localhost:8080/api
+    description: Running on your computer (make start)
+security:
+  - firebaseToken: []
+  - devUser: []
+tags:
+  - name: Profiles
+    description: Your profile and other people's (handlers.go).
+  - name: Messages
+    description: One-to-one chat (handlers.go).
+  - name: Friends
+    description: Search, friend requests and friends (friends.go).
+  - name: Groups
+    description: Carpool groups. Only a group's owner can change who's in it (groups.go).
+  - name: Calendar
+    description: Reading someone's Google Calendar live (handlers.go).
+
+paths:
+  /health:
+    get:
+      summary: Check the server is up
+      operationId: health
+      security: []
+      responses:
+        '200':
+          description: The server is up.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, const: ok }
+
+  /users/me:
+    get:
+      tags: [Profiles]
+      summary: Get your own profile
+      operationId: getMyProfile
+      description: The app calls this right after login. A 404 means they need to fill in the create profile form.
+      responses:
+        '200':
+          description: Your profile.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+    put:
+      tags: [Profiles]
+      summary: Replace your own profile
+      operationId: updateMyProfile
+      description: Replaces the whole profile, so send every field. The ID and email come from the login token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProfileInput' }
+      responses:
+        '200':
+          description: The saved profile.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+
+  /users:
+    post:
+      tags: [Profiles]
+      summary: Create your profile
+      operationId: createMyProfile
+      description: Saves the create profile form. The ID and email come from the login token. Calling it again replaces the profile.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProfileInput' }
+      responses:
+        '201':
+          description: The saved profile.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+
+  /users/search:
+    get:
+      tags: [Friends]
+      summary: Find people by name or email
+      operationId: searchUsers
+      description: Matches anywhere in someone's name or email, ignoring capitals. Never includes you. Up to 20 results, sorted by name.
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string, minLength: 2 }
+          example: alice
+      responses:
+        '200':
+          description: The people found.
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 20
+                items: { $ref: '#/components/schemas/SearchResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+
+  /users/{userID}:
+    get:
+      tags: [Profiles]
+      summary: Get someone's profile
+      operationId: getUser
+      description: Returns the full profile, home address included.
+      parameters:
+        - $ref: '#/components/parameters/UserID'
+      responses:
+        '200':
+          description: Their profile.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+
+  /users/me/calendars:
+    get:
+      tags: [Calendar]
+      summary: Your Google calendars and their events
+      operationId: getMyCalendars
+      description: |
+        Reads the signed in person's Google Calendar live. Needs a Google
+        access token with the `calendar.readonly` scope in the
+        `X-Google-Access-Token` header. Only calendars turned on in Google
+        Calendar are included, plus the main one. Repeating events come back
+        as one event per day, and cancelled events are left out.
+      parameters:
+        - name: X-Google-Access-Token
+          in: header
+          required: true
+          schema: { type: string }
+        - name: start
+          in: query
+          description: Defaults to now.
+          schema: { type: string, format: date-time }
+        - name: end
+          in: query
+          description: Defaults to 7 days after start. At most 31 days after start.
+          schema: { type: string, format: date-time }
+      responses:
+        '200':
+          description: The calendars, each with its events.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Calendar' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401':
+          description: Not logged in, or the Google token is invalid or expired. Get a new Google token rather than logging out.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '403':
+          description: The Google token can't read calendars, or (with real logins) belongs to a different account.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '502':
+          description: Google Calendar had a problem.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /messages:
+    get:
+      tags: [Messages]
+      summary: Your conversations
+      operationId: getConversations
+      description: Everyone you've messaged with, with the newest message from each. Newest first.
+      responses:
+        '200':
+          description: Your conversations.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Conversation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+    post:
+      tags: [Messages]
+      summary: Send a message
+      operationId: sendMessage
+      description: Sent from whoever is signed in. You can't message yourself.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MessageInput' }
+      responses:
+        '201':
+          description: The saved message.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+
+  /messages/{userA}/{userB}:
+    get:
+      tags: [Messages]
+      summary: A conversation
+      operationId: getConversation
+      description: Every message between two people, oldest first. You have to be one of them.
+      parameters:
+        - { name: userA, in: path, required: true, schema: { type: string } }
+        - { name: userB, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The messages.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Message' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+
+  /friends:
+    get:
+      tags: [Friends]
+      summary: Your friends and friend requests
+      operationId: getFriends
+      responses:
+        '200':
+          description: Your friends, requests sent to you, and requests you sent.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FriendsList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+
+  /friends/{userID}:
+    delete:
+      tags: [Friends]
+      summary: Remove a friend
+      operationId: removeFriend
+      description: Takes them off your list and you off theirs. Doesn't remove anyone from groups.
+      parameters:
+        - $ref: '#/components/parameters/UserID'
+      responses:
+        '200': { $ref: '#/components/responses/FriendStatus' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+
+  /friends/requests/{userID}:
+    post:
+      tags: [Friends]
+      summary: Send a friend request
+      operationId: sendFriendRequest
+      description: If they already sent you one, you become friends straight away.
+      parameters:
+        - $ref: '#/components/parameters/UserID'
+      responses:
+        '200': { $ref: '#/components/responses/FriendStatus' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+    delete:
+      tags: [Friends]
+      summary: Decline or cancel a friend request
+      operationId: deleteFriendRequest
+      description: Declines their request to you, or cancels yours to them. Whichever exists.
+      parameters:
+        - $ref: '#/components/parameters/UserID'
+      responses:
+        '200': { $ref: '#/components/responses/FriendStatus' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+
+  /friends/requests/{userID}/accept:
+    post:
+      tags: [Friends]
+      summary: Accept a friend request
+      operationId: acceptFriendRequest
+      parameters:
+        - $ref: '#/components/parameters/UserID'
+      responses:
+        '200': { $ref: '#/components/responses/FriendStatus' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+
+  /groups:
+    get:
+      tags: [Groups]
+      summary: Groups you're in
+      operationId: getMyGroups
+      description: Newest first.
+      responses:
+        '200':
+          description: Your groups.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Group' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+    post:
+      tags: [Groups]
+      summary: Start a group
+      operationId: createGroup
+      description: You become its owner and only member.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 60, example: Monday Morning Commute }
+      responses:
+        '201':
+          description: The new group.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Group' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+
+  /groups/{groupID}:
+    parameters:
+      - $ref: '#/components/parameters/GroupID'
+    get:
+      tags: [Groups]
+      summary: Get a group
+      operationId: getGroup
+      description: Only members can see a group. Anyone else gets a 404.
+      responses:
+        '200':
+          description: The group.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Group' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+    delete:
+      tags: [Groups]
+      summary: Delete a group
+      operationId: deleteGroup
+      description: Owner only. Deletes it for everyone in it.
+      responses:
+        '204': { description: Deleted. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+
+  /groups/{groupID}/members:
+    parameters:
+      - $ref: '#/components/parameters/GroupID'
+    post:
+      tags: [Groups]
+      summary: Add a friend to a group
+      operationId: addGroupMember
+      description: Owner only, and only their friends.
+      requestBody:
+        $ref: '#/components/requestBodies/UserIDBody'
+      responses:
+        '200':
+          description: The updated group.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Group' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+
+  /groups/{groupID}/members/{userID}:
+    parameters:
+      - $ref: '#/components/parameters/GroupID'
+      - $ref: '#/components/parameters/UserID'
+    delete:
+      tags: [Groups]
+      summary: Remove someone from a group
+      operationId: removeGroupMember
+      description: Owner only. The owner can't remove themselves.
+      responses:
+        '200':
+          description: The updated group.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Group' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+
+  /groups/{groupID}/leave:
+    parameters:
+      - $ref: '#/components/parameters/GroupID'
+    post:
+      tags: [Groups]
+      summary: Leave a group
+      operationId: leaveGroup
+      description: Anyone but the owner. The owner has to give the group away or delete it first.
+      responses:
+        '204': { description: Left. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+
+  /groups/{groupID}/owner:
+    parameters:
+      - $ref: '#/components/parameters/GroupID'
+    put:
+      tags: [Groups]
+      summary: Give a group to another member
+      operationId: transferGroup
+      description: Owner only. The new owner has to already be in the group. The old owner stays in as a regular member.
+      requestBody:
+        $ref: '#/components/requestBodies/UserIDBody'
+      responses:
+        '200':
+          description: The updated group.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Group' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+
+components:
+  securitySchemes:
+    firebaseToken:
+      type: http
+      scheme: bearer
+      bearerFormat: Firebase ID token
+      description: The token from Firebase login, from `getIdToken()` in the app.
+    devUser:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: Dev mode only. `Dev <userID>` acts as that user, like `Dev test_user_001`.
+
+  parameters:
+    UserID:
+      name: userID
+      in: path
+      required: true
+      schema: { type: string }
+      example: test_user_002
+    GroupID:
+      name: groupID
+      in: path
+      required: true
+      schema: { type: string }
+
+  requestBodies:
+    UserIDBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [userId]
+            properties:
+              userId: { type: string, example: test_user_003 }
+
+  responses:
+    FriendStatus:
+      description: Your new status with them.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              friendStatus: { $ref: '#/components/schemas/FriendStatus' }
+    BadRequest:
+      description: Something in the request is missing or wrong.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: Not logged in, the login token is invalid or expired, or the email isn't a school one.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: Logged in, but not allowed to do this.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: It doesn't exist, or you're not allowed to see it.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict:
+      description: Already done, like sending a friend request twice.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ServerError:
+      description: Something went wrong talking to the database.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotConfigured:
+      description: The server started without Firebase (no service account file).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string, example: Group not found }
+
+    User:
+      type: object
+      description: Someone's full profile.
+      properties:
+        id: { type: string, example: test_user_001 }
+        firstName: { type: string, example: Alice }
+        lastName: { type: string, example: Smith }
+        email: { type: string, format: email, example: test.asmith@charlotte.edu }
+        homeAddress: { type: string, example: '9201 University City Blvd, Charlotte, NC 28223' }
+        hasCar: { type: boolean }
+        googleCalendarSchedule: { type: string, description: Optional link to their calendar. }
+
+    ProfileInput:
+      type: object
+      description: What you send to create or replace your profile. Any id or email sent is ignored.
+      required: [firstName, lastName, homeAddress]
+      properties:
+        firstName: { type: string, minLength: 1 }
+        lastName: { type: string, minLength: 1 }
+        homeAddress: { type: string, minLength: 1 }
+        hasCar: { type: boolean }
+        googleCalendarSchedule: { type: string }
+
+    PublicUser:
+      type: object
+      description: What anyone can see about someone. No home address.
+      properties:
+        id: { type: string }
+        firstName: { type: string }
+        lastName: { type: string }
+        email: { type: string, format: email }
+
+    FriendStatus:
+      type: string
+      description: |
+        Where you stand with someone, from your side: `none`, `friends`,
+        `requested` (you sent them a request) or `incoming` (they sent you one).
+      enum: [none, friends, requested, incoming]
+
+    SearchResult:
+      allOf:
+        - $ref: '#/components/schemas/PublicUser'
+        - type: object
+          properties:
+            friendStatus: { $ref: '#/components/schemas/FriendStatus' }
+
+    FriendsList:
+      type: object
+      description: Each list is sorted by name.
+      properties:
+        friends:
+          type: array
+          items: { $ref: '#/components/schemas/PublicUser' }
+        incoming:
+          type: array
+          description: Requests sent to you.
+          items: { $ref: '#/components/schemas/PublicUser' }
+        outgoing:
+          type: array
+          description: Requests you sent.
+          items: { $ref: '#/components/schemas/PublicUser' }
+
+    Group:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string, example: Monday Morning Commute }
+        ownerId:
+          type: string
+          description: The member in charge. Starts as whoever made the group.
+        createdAt: { type: string, format: date-time }
+        members:
+          type: array
+          description: Everyone in the group, including the owner, sorted by name.
+          items: { $ref: '#/components/schemas/PublicUser' }
+
+    Message:
+      type: object
+      properties:
+        id: { type: string }
+        senderId: { type: string }
+        receiverId: { type: string }
+        content: { type: string }
+        sentAt: { type: string, format: date-time }
+
+    MessageInput:
+      type: object
+      required: [receiverId, content]
+      properties:
+        receiverId: { type: string, example: test_user_001 }
+        content: { type: string, minLength: 1, example: Are you driving Monday? }
+
+    Conversation:
+      type: object
+      properties:
+        otherUser:
+          type: object
+          properties:
+            id: { type: string }
+            firstName: { type: string, description: Empty if they've deleted their profile. }
+            lastName: { type: string }
+        lastMessage: { $ref: '#/components/schemas/Message' }
+
+    Calendar:
+      type: object
+      properties:
+        id: { type: string, example: test.asmith@charlotte.edu }
+        name: { type: string }
+        primary: { type: boolean, description: Their main calendar. }
+        events:
+          type: array
+          items: { $ref: '#/components/schemas/CalendarEvent' }
+
+    CalendarEvent:
+      type: object
+      properties:
+        id: { type: string }
+        summary: { type: string, example: ITSC 3155 }
+        location: { type: string, example: Woodward 106 }
+        start: { type: string, format: date-time }
+        end: { type: string, format: date-time }
+        allDay: { type: boolean }
+        busy:
+          type: boolean
+          description: False when the event is marked "Free" in Google Calendar.

@@ -8,6 +8,10 @@ import { colors } from '@/constants/colors';
 import { useGroups } from '@/lib/use-groups';
 import { useUser } from '@/lib/user-context';
 
+/**
+ * The first tab: a greeting, buttons to find or start a group, and your
+ * groups. Tapping your initial at the top opens your profile.
+ */
 export default function HomeScreen() {
   const { user, loading, error } = useUser();
 

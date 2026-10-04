@@ -23,8 +23,10 @@ import { formatMessageTime } from '@/lib/time';
 // way to push new messages to the app, so we ask again every few seconds.
 const POLL_INTERVAL_MS = 5000;
 
-// One conversation, opened from the Messages tab with the other person's ID
-// and name (see app/(tabs)/messages.tsx).
+/**
+ * One conversation, opened from the Messages tab with the other person's ID
+ * and name (see app/(tabs)/messages.tsx).
+ */
 export default function ChatScreen() {
   const router = useRouter();
   const { userId, name } = useLocalSearchParams<{ userId: string; name?: string }>();

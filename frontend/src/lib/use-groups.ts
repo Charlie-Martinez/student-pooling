@@ -1,13 +1,20 @@
-// Loads the groups you're in, and loads them again every time the screen
-// using this comes back into view. That way leaving, deleting or making a
-// group on another screen shows up as soon as you come back.
-
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 
 import { type Group } from './api';
 import { apiRequest } from './api-request';
 
+/**
+ * Loads the groups you're in, and loads them again every time the screen
+ * using this comes back into view. That way leaving, deleting or making a
+ * group on another screen shows up as soon as you come back.
+ *
+ * @returns
+ * - `groups`: newest first
+ * - `loading`: `true` until the first load finishes
+ * - `error`: a message to show people, or `''`
+ * - `reload`: loads again, like for pull to refresh
+ */
 export function useGroups() {
   const [groups, setGroups] = useState<Group[]>([]);
   const [loading, setLoading] = useState(true);

@@ -1,7 +1,3 @@
-// The form a new person fills in after signing up, before they see the tabs.
-// app/(tabs)/_layout.tsx shows this instead of the tabs while useUser() says
-// needsProfile.
-
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -20,6 +16,11 @@ import { colors } from '@/constants/colors';
 import { useAuth } from '@/lib/auth-context';
 import { useUser } from '@/lib/user-context';
 
+/**
+ * The form a new person fills in after signing up, before they see the tabs.
+ * app/(tabs)/_layout.tsx shows this instead of the tabs while `useUser()` says
+ * `needsProfile`. Saving it switches to the tabs by itself.
+ */
 export function CreateProfile() {
   const { firebaseUser, signOut } = useAuth();
   const { createProfile } = useUser();

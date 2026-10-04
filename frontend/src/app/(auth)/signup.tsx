@@ -14,6 +14,11 @@ import { getAuthErrorMessage, isSchoolEmail, useAuth } from '@/lib/auth-context'
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 
+/**
+ * Makes an account with a school email and password. Firebase logs the new
+ * account in right away, and app/(tabs)/_layout.tsx then asks for their
+ * profile.
+ */
 export default function SignUp() {
   const router = useRouter();
   const { signUp } = useAuth();

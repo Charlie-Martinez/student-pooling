@@ -17,8 +17,10 @@ import { colors } from '@/constants/colors';
 import { useGroups } from '@/lib/use-groups';
 import { useUser } from '@/lib/user-context';
 
-// Every group you're in, plus a way to start a new one. Tapping a group opens
-// it (app/group/[groupId].tsx).
+/**
+ * Every group you're in, plus a way to start a new one. Tapping a group opens
+ * it (app/group/[groupId].tsx).
+ */
 export default function GroupsScreen() {
   const { user } = useUser();
   const { groups, loading, error, reload } = useGroups();

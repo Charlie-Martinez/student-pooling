@@ -10,11 +10,14 @@ import { ApiError, apiRequest } from '@/lib/api-request';
 import { confirmAction } from '@/lib/confirm';
 import { auth } from '@/lib/firebase';
 
-// One group: its members, and what you can do with it.
-//   Owner:   remove people, make someone else the owner, delete the group
-//   Members: leave the group
-// Everyone can message the other members. Opened from a group card on Home
-// or the Groups tab.
+/**
+ * One group: its members, and what you can do with it.
+ * - Owner: remove people, make someone else the owner, delete the group
+ * - Everyone else: leave the group
+ *
+ * Everyone can message the other members. Opened from a group card on Home
+ * or the Groups tab.
+ */
 export default function GroupScreen() {
   const router = useRouter();
   const { groupId } = useLocalSearchParams<{ groupId: string }>();

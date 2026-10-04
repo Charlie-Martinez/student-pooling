@@ -8,8 +8,10 @@ import { type Conversation } from '@/lib/api';
 import { apiRequest } from '@/lib/api-request';
 import { formatMessageTime } from '@/lib/time';
 
-// Lists everyone you've messaged with, newest first. Tapping one opens the
-// chat (app/chat/[userId].tsx).
+/**
+ * Lists everyone you've messaged with, newest first. Tapping one opens the
+ * chat (app/chat/[userId].tsx).
+ */
 export default function MessagesScreen() {
   const router = useRouter();
 

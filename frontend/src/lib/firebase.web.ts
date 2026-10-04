@@ -11,4 +11,8 @@ import { firebaseConfig } from './firebase-config';
 
 const app = initializeApp(firebaseConfig);
 
+/**
+ * Firebase login for the web version. Most code should use `useAuth()` from
+ * auth-context.tsx instead of this.
+ */
 export const auth = getAuth(app);

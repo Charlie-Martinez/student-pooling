@@ -24,8 +24,10 @@ const MAX_GROUP_NAME_LENGTH = 60;
 // Pick one of your groups to add a friend to, or make a new one for them.
 // Opened from a friend's "Group" button on the Friends tab.
 //
-// Only groups you own are listed, because only a group's owner can add
-// people to it.
+/**
+ * Only groups you own are listed, because only a group's owner can add
+ * people to it.
+ */
 export default function AddToGroupScreen() {
   const router = useRouter();
   const { userId, name } = useLocalSearchParams<{ userId: string; name?: string }>();

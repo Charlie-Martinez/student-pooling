@@ -9,7 +9,9 @@ import { useAuth } from '@/lib/auth-context';
 import { confirmAction } from '@/lib/confirm';
 import { useUser } from '@/lib/user-context';
 
-// Not in the tab bar. Opened by tapping your initial at the top of Home.
+/**
+ * Not in the tab bar. Opened by tapping your initial at the top of Home.
+ */
 export default function ProfileScreen() {
   const { user, loading, error } = useUser();
 

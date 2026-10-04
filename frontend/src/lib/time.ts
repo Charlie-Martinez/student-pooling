@@ -1,7 +1,11 @@
-// Short time labels for messages, like a phone's messages app:
-//   today          -> "3:45 PM"
-//   the last week  -> "Tue"
-//   older          -> "Sep 28"
+/**
+ * A short time label for a message, like a phone's messages app:
+ * - today: "3:45 PM"
+ * - the last week: "Tue"
+ * - older: "Sep 28"
+ *
+ * @param isoTime - An ISO time string, like `Message.sentAt`.
+ */
 export function formatMessageTime(isoTime: string) {
   const time = new Date(isoTime);
   const now = new Date();

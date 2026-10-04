@@ -14,6 +14,10 @@ import { getAuthErrorMessage, isSchoolEmail, useAuth } from '@/lib/auth-context'
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 
+/**
+ * Email and password login. Only shown while nobody is logged in. Logging in
+ * switches to the tabs by itself (see app/_layout.tsx).
+ */
 export default function Login() {
   const router = useRouter();
   const { signIn } = useAuth();

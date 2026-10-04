@@ -1,6 +1,12 @@
-// Fills the test Firebase project with users you can log in as, plus
-// messages, friends, friend requests and groups between them. Safe to run
-// again: it resets what's already there instead of making copies.
+// Seed_users fills the test Firebase project with users you can log in as,
+// plus messages, friends, friend requests and groups between them. Safe to
+// run again: it resets what's already there instead of making copies.
+//
+// From the project root run:
+//
+//	make seed
+//
+// or from this folder:
 //
 //	go run seed_users.go
 //
@@ -25,6 +31,7 @@ import (
 	"google.golang.org/api/option"
 )
 
+// User matches the User type in backend/src/handlers.go.
 type User struct {
 	ID                     string `json:"id"`
 	FirstName              string `json:"firstName"`
@@ -52,8 +59,9 @@ const (
 	defaultTestPassword = "TestPass123!"
 )
 
-// Test emails all start with "test." so they can't be a real student's
-// address. If a real student's email was taken here, they couldn't sign up.
+// testUsers are the people to seed. Their emails all start with "test." so
+// they can't be a real student's address. If a real student's email was taken
+// here, they couldn't sign up.
 var testUsers = []User{
 	{
 		ID:                     "test_user_001",
@@ -175,7 +183,8 @@ type testMessage struct {
 	ago        time.Duration
 }
 
-// Riders without cars (002, 005, 008) asking drivers (001, 003, 004) for rides.
+// testMessages are riders without cars (002, 005, 008) asking drivers (001,
+// 003, 004) for rides.
 var testMessages = []testMessage{
 	{"seed_msg_001", "test_user_002", "test_user_001", "Hey! Are you driving to campus Monday morning?", 26 * time.Hour},
 	{"seed_msg_002", "test_user_001", "test_user_002", "Yeah, leaving around 8:15. Want a ride?", 25 * time.Hour},
@@ -188,7 +197,8 @@ var testMessages = []testMessage{
 	{"seed_msg_007", "test_user_008", "test_user_004", "Hi Diana, any chance you're going home after 5 today?", 30 * time.Minute},
 }
 
-// Pairs of test users who are friends. Saved both ways, like the backend does.
+// testFriendships are pairs of test users who are friends. Saved both ways,
+// like the backend does.
 var testFriendships = [][2]string{
 	{"test_user_001", "test_user_002"}, // Alice and Bob
 	{"test_user_001", "test_user_003"}, // Alice and Charlie
@@ -196,7 +206,8 @@ var testFriendships = [][2]string{
 	{"test_user_003", "test_user_005"}, // Charlie and Evan
 }
 
-// Friend requests that haven't been answered yet, as {from, to}.
+// testFriendRequests are requests that haven't been answered yet, as
+// {from, to}.
 var testFriendRequests = [][2]string{
 	{"test_user_005", "test_user_001"}, // Evan asked Alice
 	{"test_user_008", "test_user_001"}, // Hannah asked Alice
@@ -221,19 +232,22 @@ type testGroup struct {
 	ago       time.Duration
 }
 
-// Every member besides the owner is one of the owner's friends, which the
-// backend requires when adding people.
+// testGroups are the groups to seed. Every member besides the owner is one of
+// the owner's friends, which the backend requires when adding people.
 var testGroups = []testGroup{
 	{"seed_group_001", "Monday Morning Commute", "test_user_001", []string{"test_user_001", "test_user_002"}, 48 * time.Hour},
 	{"seed_group_002", "Uptown Crew", "test_user_004", []string{"test_user_004", "test_user_001"}, 72 * time.Hour},
 }
 
+// main runs the seeding and stops with the error if any of it fails.
 func main() {
 	if err := run(); err != nil {
 		log.Fatal(err)
 	}
 }
 
+// run connects to Firebase and seeds everything: logins and profiles first,
+// then messages, then friends and groups.
 func run() error {
 	ctx := context.Background()
 
@@ -408,6 +422,9 @@ func seedFriendsAndGroups(ctx context.Context, dbClient *db.Client) error {
 	return nil
 }
 
+// resolveFirebaseConfigFile finds the service account file: from
+// FIREBASE_SERVICE_ACCOUNT_FILE if it's set, otherwise by looking in the
+// usual places so the script works from the project root or this folder.
 func resolveFirebaseConfigFile() string {
 	if path := os.Getenv("FIREBASE_SERVICE_ACCOUNT_FILE"); path != "" {
 		return path

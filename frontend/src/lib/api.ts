@@ -2,7 +2,8 @@
 //
 // Does not: make any requests. Nothing in this file calls fetch. Requests go
 // through apiRequest in api-request.ts.
-// Types for other endpoints (like Group) belong here as they're added.
+// Types for new endpoints belong here as they're added. backend/openapi.yaml
+// describes the same shapes from the server's side.
 
 import Constants from 'expo-constants';
 
@@ -27,23 +28,27 @@ function getApiUrl() {
   return 'http://localhost:8080/api';
 }
 
+/** Where the Go API is, ending in `/api`. See getApiUrl for how it's worked out. */
 export const API_URL = getApiUrl();
 
-// User shape which matches Go API.
+/** Someone's full profile, from `GET /users/me`. Only you see your own home address. */
 export type User = {
   id: string;
   firstName: string;
   lastName: string;
+  /** Always a charlotte.edu or uncc.edu address, taken from their login. */
   email: string;
   homeAddress: string;
   hasCar: boolean;
 };
 
-// What a new person fills in on the create profile form. The server adds the
-// ID and email from their login.
+/**
+ * What a new person fills in on the create profile form. The server adds the
+ * ID and email from their login.
+ */
 export type NewProfile = Pick<User, 'firstName' | 'lastName' | 'homeAddress' | 'hasCar'>;
 
-// What anyone can see about another person (no home address).
+/** What anyone can see about another person (no home address). */
 export type PublicUser = {
   id: string;
   firstName: string;
@@ -51,48 +56,60 @@ export type PublicUser = {
   email: string;
 };
 
-// Where you stand with someone, from your side:
-//   none       nothing between you
-//   friends    you're friends
-//   requested  you sent them a friend request
-//   incoming   they sent you a friend request
+/**
+ * Where you stand with someone, from your side:
+ * - `none`: nothing between you
+ * - `friends`: you're friends
+ * - `requested`: you sent them a friend request
+ * - `incoming`: they sent you a friend request
+ */
 export type FriendStatus = 'none' | 'friends' | 'requested' | 'incoming';
 
-// One result from GET /users/search.
+/** One result from `GET /users/search`. */
 export type SearchResult = PublicUser & { friendStatus: FriendStatus };
 
-// From GET /friends.
+/** Your friends and friend requests, from `GET /friends`. Each list is sorted by name. */
 export type FriendsList = {
   friends: PublicUser[];
-  incoming: PublicUser[]; // requests sent to you
-  outgoing: PublicUser[]; // requests you sent
+  /** Requests sent to you. */
+  incoming: PublicUser[];
+  /** Requests you sent. */
+  outgoing: PublicUser[];
 };
 
-// A carpool group, from GET /groups. ownerId is whoever made it, and only
-// they can add people.
+/** A carpool group, from `GET /groups` and the other group endpoints. */
 export type Group = {
   id: string;
   name: string;
+  /**
+   * The member in charge. Only they can add or remove people, give the group
+   * to someone else, or delete it. Starts as whoever made the group.
+   */
   ownerId: string;
+  /** ISO time string. */
   createdAt: string;
+  /** Everyone in the group, including the owner, sorted by name. */
   members: PublicUser[];
 };
 
-// Message shape which matches Go API. sentAt is an ISO time string.
+/** One chat message. */
 export type Message = {
   id: string;
   senderId: string;
   receiverId: string;
   content: string;
+  /** ISO time string. */
   sentAt: string;
 };
 
-// One row in the Messages tab, from GET /messages.
+/** One row in the Messages tab, from `GET /messages`. */
 export type Conversation = {
   otherUser: {
     id: string;
+    /** Empty if they've deleted their profile. */
     firstName: string;
     lastName: string;
   };
+  /** The newest message between you, sent by either of you. */
   lastMessage: Message;
 };

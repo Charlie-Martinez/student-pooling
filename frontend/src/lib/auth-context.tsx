@@ -15,17 +15,25 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 
 import { auth } from './firebase';
 
+/** What {@link useAuth} gives back. */
 type AuthState = {
-  firebaseUser: FirebaseUser | null; // null means nobody is logged in
-  checking: boolean;                 // true until Firebase says whether a saved login exists
+  /** Who's logged in, or `null` if nobody is. */
+  firebaseUser: FirebaseUser | null;
+  /** `true` until Firebase says whether a saved login exists. */
+  checking: boolean;
+  /** Logs in. Throws a Firebase error if it fails (see {@link getAuthErrorMessage}). */
   signIn: (email: string, password: string) => Promise<void>;
+  /** Makes an account and logs into it. Throws a Firebase error if it fails. */
   signUp: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthState | null>(null);
 
-// Wraps the whole app (see app/_layout.tsx).
+/**
+ * Tracks the Firebase login for everything inside it. Wraps the whole app
+ * (see app/_layout.tsx).
+ */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [checking, setChecking] = useState(true);
@@ -60,6 +68,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * Who's logged in, plus the log in, sign up and log out functions.
+ *
+ * @throws Error if used outside {@link AuthProvider}.
+ */
 export function useAuth() {
   const state = useContext(AuthContext);
   if (!state) {
@@ -68,15 +81,23 @@ export function useAuth() {
   return state;
 }
 
-// The Go server only lets school emails in (see getSignedInUser in auth.go),
-// so we check here too and tell people before Firebase makes an account.
+/**
+ * Whether an email ends in `@charlotte.edu` or `@uncc.edu`, ignoring capitals
+ * and spaces. The Go server only lets school emails in (see getSignedInUser in
+ * auth.go), so we check here too and tell people before Firebase makes an
+ * account.
+ */
 export function isSchoolEmail(email: string) {
   const lower = email.trim().toLowerCase();
   return lower.endsWith('@charlotte.edu') || lower.endsWith('@uncc.edu');
 }
 
-// Turns a Firebase error into something a person can read. The full error
-// goes to the console so we can still debug it.
+/**
+ * Turns a Firebase login error into something a person can read. The full
+ * error goes to the console so we can still debug it.
+ *
+ * @param error - Whatever `signIn` or `signUp` threw.
+ */
 export function getAuthErrorMessage(error: unknown) {
   console.log('Firebase auth error:', error);
 

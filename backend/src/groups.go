@@ -395,6 +395,7 @@ func loadGroup(groupID string) (group Group, exists bool, err error) {
 	return group, true, nil
 }
 
+// toGroupResponse loads the members' names and emails to send group to the app.
 func toGroupResponse(group Group) (GroupResponse, error) {
 	members, err := loadPublicUsers(group.MemberIDs)
 	if err != nil {
@@ -410,6 +411,8 @@ func toGroupResponse(group Group) (GroupResponse, error) {
 	}, nil
 }
 
+// validateGroupName trims spaces and checks the name isn't empty or longer
+// than maxGroupNameLength. It returns the trimmed name.
 func validateGroupName(name string) (string, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {

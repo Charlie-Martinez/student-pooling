@@ -14,9 +14,16 @@ import (
 	"google.golang.org/api/option"
 )
 
+// defaultFirebaseConfigFile is the service account file used when
+// FIREBASE_SERVICE_ACCOUNT_FILE isn't set. Get it from the team Discord.
 const defaultFirebaseConfigFile = "firedb_config.json"
+
+// defaultFirebaseDBURL is the test project's database, used when
+// FIREBASE_DB_URL isn't set.
 const defaultFirebaseDBURL = "https://studentpoolingtest-default-rtdb.firebaseio.com/"
 
+// Shared by every handler. All of them are set up in main and initFirebase.
+// db is nil if Firebase didn't start, so handlers check it before using it.
 var (
 	ctx context.Context
 	app *firebase.App
@@ -26,6 +33,9 @@ var (
 // authClient checks the login tokens the app sends which is set up in initFirebase.
 var authClient *auth.Client
 
+// main connects to Firebase, sets up the routes, and starts the server on
+// PORT (8080 by default). If Firebase can't start, the server still runs but
+// every endpoint except /health answers 503.
 func main() {
 	ctx = context.Background()
 
@@ -89,6 +99,9 @@ func main() {
 	log.Fatal(http.ListenAndServe(":"+port, router))
 }
 
+// initFirebase connects to Firebase with the service account file and sets
+// app, db and authClient. Settings come from FIREBASE_SERVICE_ACCOUNT_FILE
+// and FIREBASE_DB_URL, falling back to the defaults above.
 func initFirebase() error {
 	firebaseConfigFile := os.Getenv("FIREBASE_SERVICE_ACCOUNT_FILE")
 	if firebaseConfigFile == "" {

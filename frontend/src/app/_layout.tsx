@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from '@/lib/auth-context';
 
 SplashScreen.preventAutoHideAsync();
 
+/** The whole app. Tracks the Firebase login for every screen (see AuthProvider). */
 export default function RootLayout() {
   return (
     <AuthProvider>
@@ -14,6 +15,8 @@ export default function RootLayout() {
   );
 }
 
+// Shows the login screens or the logged in screens depending on whether
+// someone is logged in, and keeps the splash screen up until we know.
 function RootStack() {
   const { firebaseUser, checking } = useAuth();
 
