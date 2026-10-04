@@ -1,8 +1,8 @@
 // Defines the facts about the Go API like the API address and data shapes.
 //
-// Does not: make any requests. Nothing in this file calls fetch.
-// The app's one request is in user-context.tsx.
-// Types for other endpoints (Group, Message) belong here as they're added.
+// Does not: make any requests. Nothing in this file calls fetch. Requests go
+// through apiRequest in api-request.ts.
+// Types for other endpoints (like Group) belong here as they're added.
 
 import Constants from 'expo-constants';
 
@@ -37,4 +37,27 @@ export type User = {
   email: string;
   homeAddress: string;
   hasCar: boolean;
+};
+
+// What a new person fills in on the create profile form. The server adds the
+// ID and email from their login.
+export type NewProfile = Pick<User, 'firstName' | 'lastName' | 'homeAddress' | 'hasCar'>;
+
+// Message shape which matches Go API. sentAt is an ISO time string.
+export type Message = {
+  id: string;
+  senderId: string;
+  receiverId: string;
+  content: string;
+  sentAt: string;
+};
+
+// One row in the Messages tab, from GET /messages.
+export type Conversation = {
+  otherUser: {
+    id: string;
+    firstName: string;
+    lastName: string;
+  };
+  lastMessage: Message;
 };

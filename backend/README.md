@@ -45,17 +45,16 @@ Step by step:
      must show a `charlotte.edu` or `uncc.edu` email.
 5. **Load the profile.** The app calls `GET /users/me`. The server takes the ID
    from the token and reads `users/{uid}` from the database.
-   - No profile yet currently comes back as a `200` with empty fields. The plan
-     is for it to give a `404` (the check is commented out in
-     `getMyUserHandler`) so the app can show a form that sends it to
-     `POST /users`, but that form doesn't exist yet.
+   - No profile yet gives a `404`, so the app shows a "Create Profile" form
+     (`frontend/src/components/create-profile.tsx`) instead of the tabs. It
+     sends the form to `POST /users`, and the tabs appear once it saves.
 6. **Share it across screens.** `frontend/src/lib/user-context.tsx` loads the
    profile once and every screen reads it from there, so switching screens
    doesn't reload anything.
 7. **Stay logged in.** Tokens expire after about an hour and the Firebase
    library gets a new one. Closing and reopening the app keeps you logged in.
 8. **Log out.** Firebase forgets the token and the app goes back to the login
-   screen. `useAuth().signOut()` does this, but there's no log out button yet.
+   screen. The **Log out** button at the bottom of the Profile tab does this.
 
 The server never trusts an ID or email sent in a request body, because anyone
 can send a request. It only trusts what's inside the token (except in dev mode,
@@ -112,7 +111,8 @@ See [How login works](#how-login-works) above.
 | GET    | `/users/me/calendars`           | Your Google calendars and their events (see [below](#google-calendar)) |
 | GET    | `/users/{userID}`               | Get one user                                                    |
 | POST   | `/users`                        | Create your profile                                             |
-| POST   | `/messages`                     | Send a message                                                  |
+| GET    | `/messages`                     | Your conversations: who each is with and the newest message, newest first |
+| POST   | `/messages`                     | Send a message (not to yourself)                                |
 | GET    | `/messages/{userA}/{userB}`     | Conversation between two users (you have to be one of them)     |
 
 A user generally looks like:

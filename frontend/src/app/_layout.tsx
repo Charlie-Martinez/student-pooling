@@ -35,6 +35,7 @@ function RootStack() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={firebaseUser !== null}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="chat/[userId]" />
       </Stack.Protected>
       <Stack.Protected guard={firebaseUser === null}>
         <Stack.Screen name="(auth)" />

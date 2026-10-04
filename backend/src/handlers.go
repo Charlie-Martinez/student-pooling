@@ -34,6 +34,19 @@ type Message struct {
 	SentAt     time.Time `json:"sentAt"`
 }
 
+// Conversation is one row in the Messages tab: who it's with and the newest message.
+type Conversation struct {
+	OtherUser   ConversationUser `json:"otherUser"`
+	LastMessage Message          `json:"lastMessage"`
+}
+
+// ConversationUser is just enough about the other person to show their name.
+type ConversationUser struct {
+	ID        string `json:"id"`
+	FirstName string `json:"firstName"`
+	LastName  string `json:"lastName"`
+}
+
 type Calendar struct {
 	ID      string          `json:"id"`
 	Name    string          `json:"name"`
@@ -88,10 +101,12 @@ func getMyUserHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// if user.ID == "" {
-	// 	writeError(w, http.StatusNotFound, "Profile not created yet")
-	// 	return
-	// }
+	// Firebase returns an empty user instead of an error when there's nothing
+	// saved, so check for that ourselves.
+	if user.ID == "" && user.FirstName == "" && user.LastName == "" {
+		writeError(w, http.StatusNotFound, "Profile not created yet")
+		return
+	}
 
 	writeJSON(w, http.StatusOK, user)
 }
@@ -231,6 +246,10 @@ func createMessageHandler(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	if message.ReceiverID == message.SenderID {
+		writeError(w, http.StatusBadRequest, "You can't message yourself")
+		return
+	}
 
 	if message.ID == "" {
 		message.ID = uuid.NewString()
@@ -297,6 +316,72 @@ func getMessagesHandler(w http.ResponseWriter, r *http.Request) {
 	})
 
 	writeJSON(w, http.StatusOK, filtered)
+}
+
+// getConversationsHandler lists everyone the signed in person has messaged or
+// been messaged by, with the newest message from each conversation. Newest
+// conversations come first.
+func getConversationsHandler(w http.ResponseWriter, r *http.Request) {
+	if db == nil {
+		writeError(w, http.StatusServiceUnavailable, "Firebase database is not configured yet. Set FIREBASE_DB_URL and a valid service account file first.")
+		return
+	}
+
+	// Must be signed in. This also tells us who's asking (see auth.go).
+	userID, _, err := getSignedInUser(r)
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, err.Error())
+		return
+	}
+
+	var messages map[string]Message
+	if err := db.NewRef("messages").Get(ctx, &messages); err != nil {
+		writeError(w, http.StatusInternalServerError, "Failed to load messages")
+		return
+	}
+
+	// Keep only the newest message with each other person.
+	latest := make(map[string]Message)
+	for _, message := range messages {
+		var otherID string
+		switch userID {
+		case message.SenderID:
+			otherID = message.ReceiverID
+		case message.ReceiverID:
+			otherID = message.SenderID
+		default:
+			continue
+		}
+
+		if current, ok := latest[otherID]; !ok || message.SentAt.After(current.SentAt) {
+			latest[otherID] = message
+		}
+	}
+
+	conversations := make([]Conversation, 0, len(latest))
+	for otherID, message := range latest {
+		var other User
+		if err := db.NewRef("users").Child(otherID).Get(ctx, &other); err != nil {
+			writeError(w, http.StatusInternalServerError, "Failed to load user")
+			return
+		}
+
+		// If their profile is gone the name stays empty and the app shows a placeholder.
+		conversations = append(conversations, Conversation{
+			OtherUser: ConversationUser{
+				ID:        otherID,
+				FirstName: other.FirstName,
+				LastName:  other.LastName,
+			},
+			LastMessage: message,
+		})
+	}
+
+	sort.Slice(conversations, func(i, j int) bool {
+		return conversations[i].LastMessage.SentAt.After(conversations[j].LastMessage.SentAt)
+	})
+
+	writeJSON(w, http.StatusOK, conversations)
 }
 
 // getMyCalendarsHandler returns the signed in person's Google calendars and the

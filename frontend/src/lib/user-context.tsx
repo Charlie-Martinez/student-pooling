@@ -7,79 +7,78 @@
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
-import { API_URL, type User } from './api';
-import { auth } from './firebase';
+import { type NewProfile, type User } from './api';
+import { ApiError, apiRequest } from './api-request';
 
 type UserState = {
-  user: User | null;   // the signed in person
-  others: User[];      // everyone else, for the messages list
+  user: User | null;     // the signed in person
+  needsProfile: boolean; // logged in, but hasn't filled in their profile yet
   loading: boolean;
   error: string;
 };
 
+type UserContextValue = UserState & {
+  // Saves a new person's profile. Throws if the server says no, so the form
+  // can show what went wrong.
+  createProfile: (profile: NewProfile) => Promise<void>;
+};
+
 const startingState: UserState = {
   user: null,
-  others: [],
+  needsProfile: false,
   loading: true,
   error: '',
 };
 
-const UserContext = createContext<UserState>(startingState);
+const UserContext = createContext<UserContextValue | null>(null);
 
-// Wraps the whole app (see app/_layout.tsx) so every screen can read this.
+// Wraps the tabs (see app/(tabs)/_layout.tsx) so every tab can read this.
 export function UserProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<UserState>(startingState);
 
   useEffect(() => {
     // This only runs once someone is logged in, since the tabs (which this
-    // wraps) are hidden until then. Send their login token so the server knows
-    // who's asking (see getSignedInUser in auth.go). getIdToken gets a fresh
-    // one if the saved token has expired.
-    const firebaseUser = auth.currentUser;
-    if (!firebaseUser) {
-      return;
-    }
-
-    firebaseUser
-      .getIdToken()
-      .then((token) =>
-        fetch(API_URL + '/users/me', {
-          headers: { Authorization: 'Bearer ' + token },
-        })
-      )
-      .then((response) => {
-        // fetch only fails on network problems so a 500 or 503 still lands
-        // here looking like success. Check the status ourselves.
-        if (!response.ok) {
-          throw new Error('bad status');
+    // wraps) are hidden until then.
+    apiRequest<User>('/users/me')
+      .then((me) => {
+        setState({ user: me, needsProfile: false, loading: false, error: '' });
+      })
+      .catch((err) => {
+        // 404 means they have a login but no profile yet (see
+        // getMyUserHandler), so the tabs layout shows the create profile form.
+        if (err instanceof ApiError && err.status === 404) {
+          setState({ user: null, needsProfile: true, loading: false, error: '' });
+          return;
         }
-        return response.json();
-      })
-      .then((me: User) => {
-        setState({
-          user: me,
-          others: [], // the server no longer lists everyone, so Messages shows its empty state
-          loading: false,
-          error: '',
-        });
-      })
-      .catch(() => {
+
         // Users see a plain message. The detail goes to the console so we can still debug it.
-        console.log('Failed to load /users/me from', API_URL);
+        console.log('Failed to load /users/me:', err);
 
         setState({
           user: null,
-          others: [],
+          needsProfile: false,
           loading: false,
           error: 'Something went wrong. Please try again.',
         });
       });
   }, []);
 
-  return <UserContext.Provider value={state}>{children}</UserContext.Provider>;
+  async function createProfile(profile: NewProfile) {
+    // The server fills in our ID and email from the login token.
+    const created = await apiRequest<User>('/users', { method: 'POST', body: profile });
+    setState({ user: created, needsProfile: false, loading: false, error: '' });
+  }
+
+  return (
+    <UserContext.Provider value={{ ...state, createProfile }}>{children}</UserContext.Provider>
+  );
 }
 
 // Screens call this to read the user so they don't have to fetch
 export function useUser() {
-  return useContext(UserContext);
+  const value = useContext(UserContext);
+  if (!value) {
+    throw new Error('useUser must be used inside UserProvider');
+  }
+  return value;
 }

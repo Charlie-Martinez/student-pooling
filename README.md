@@ -105,15 +105,16 @@ times are set when `make seed` runs, so they always look recent.
 
 > **Hannah:** Hi Diana, any chance you're going home after 5 today?
 
-The Messages screen doesn't show conversations yet, so check these through the
-API. In testing mode you can act as a test user by putting their user ID in a
-`Dev` header:
+Log in as any of these people and their conversation shows up in the Messages
+tab. You can also check them through the API. In testing mode you can act as a
+test user by putting their user ID in a `Dev` header:
 
 ```bash
+curl.exe -H "Authorization: Dev test_user_002" http://localhost:8080/api/messages
 curl.exe -H "Authorization: Dev test_user_002" http://localhost:8080/api/messages/test_user_001/test_user_002
 ```
 
-### Testing vs production mode
+## Testing vs production mode
 
 `make setup` and `make start` run in testing mode. Each has a production version too:
 
@@ -151,13 +152,15 @@ fix them before pushing.
 
 ## Current status
 
-- **Done:** email and password sign up and log in, loading your profile.
-  The backend can also send and read messages.
+- **Done:** email and password sign up, log in and log out, creating your
+  profile after sign up, loading your profile, messages (your conversations
+  list, plus a chat screen to read and reply).
 - **In progress:**
-  - The Messages screen is always empty. It doesn't load anyone to message yet.
-  - New accounts don't have a profile yet. There's no screen to fill one in
-    after sign up.
-  - There's no log out button yet.
+  - You can only reply to conversations that already exist. There's no way to
+    start a new one yet, since nothing lists people to message (that'll come
+    with ride matching).
+  - New messages show up by checking every 5 seconds while a chat is open,
+    not instantly.
   - "Sign in with Google" buttons are there but don't do anything. They need
     OAuth client IDs from Google Cloud. Google sign in is also what will let
     the app read people's Google Calendars, which the backend's

@@ -1,13 +1,49 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { colors } from '@/constants/colors';
-import { useUser } from '@/lib/user-context';
+import { type Conversation } from '@/lib/api';
+import { apiRequest } from '@/lib/api-request';
+import { formatMessageTime } from '@/lib/time';
 
-// This shows the other people signed up, which is real data and the same shape the inbox will 
-// be, but it's not real since it'll change when there's an API to pull the actual conversations.
+// Lists everyone you've messaged with, newest first. Tapping one opens the
+// chat (app/chat/[userId].tsx).
 export default function MessagesScreen() {
-  const { others, loading, error } = useUser();
+  const router = useRouter();
+
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
+
+  const loadConversations = useCallback(async () => {
+    try {
+      const data = await apiRequest<Conversation[]>('/messages');
+      setConversations(data);
+      setError('');
+    } catch (err) {
+      console.log('Failed to load conversations:', err);
+      setError('Something went wrong. Please try again.');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  // Reload every time this tab is opened, so coming back from a chat shows
+  // the newest messages.
+  useFocusEffect(
+    useCallback(() => {
+      loadConversations();
+    }, [loadConversations])
+  );
+
+  function handleRefresh() {
+    setRefreshing(true);
+    loadConversations();
+  }
 
   if (loading) {
     return (
@@ -17,23 +53,23 @@ export default function MessagesScreen() {
     );
   }
 
-  if (error !== '') {
-    return (
-      <SafeAreaView style={styles.page}>
-        <Text style={styles.message}>{error}</Text>
-      </SafeAreaView>
-    );
-  }
-
   return (
     <SafeAreaView style={styles.page}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />}
+      >
         <View style={styles.heading}>
           <Text style={styles.title}>Messages</Text>
           <Text style={styles.subtitle}>Your conversations</Text>
         </View>
 
-        {others.length === 0 ? (
+        {error !== '' ? (
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Couldn&apos;t load messages</Text>
+            <Text style={styles.cardText}>{error} Pull down to retry.</Text>
+          </View>
+        ) : conversations.length === 0 ? (
           <View style={styles.card}>
             <Text style={styles.cardTitle}>No messages yet</Text>
             <Text style={styles.cardText}>
@@ -41,19 +77,39 @@ export default function MessagesScreen() {
             </Text>
           </View>
         ) : (
-          others.map((person) => (
-            <View key={person.id} style={styles.row}>
-              <View style={styles.avatar}>
-                <Text style={styles.avatarLetter}>{person.firstName[0]}</Text>
-              </View>
-              <View style={styles.rowText}>
-                <Text style={styles.name}>
-                  {person.firstName} {person.lastName}
-                </Text>
-                <Text style={styles.email}>{person.email}</Text>
-              </View>
-            </View>
-          ))
+          conversations.map(({ otherUser, lastMessage }) => {
+            const name = `${otherUser.firstName} ${otherUser.lastName}`.trim() || 'Unknown user';
+            const fromMe = lastMessage.senderId !== otherUser.id;
+
+            return (
+              <Pressable
+                key={otherUser.id}
+                style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+                onPress={() =>
+                  router.push({
+                    pathname: '/chat/[userId]',
+                    params: { userId: otherUser.id, name },
+                  })
+                }
+              >
+                <View style={styles.avatar}>
+                  <Text style={styles.avatarLetter}>{name[0]}</Text>
+                </View>
+                <View style={styles.rowText}>
+                  <View style={styles.rowTop}>
+                    <Text style={styles.name} numberOfLines={1}>
+                      {name}
+                    </Text>
+                    <Text style={styles.time}>{formatMessageTime(lastMessage.sentAt)}</Text>
+                  </View>
+                  <Text style={styles.preview} numberOfLines={1}>
+                    {fromMe ? 'You: ' : ''}
+                    {lastMessage.content}
+                  </Text>
+                </View>
+              </Pressable>
+            );
+          })
         )}
       </ScrollView>
     </SafeAreaView>
@@ -90,6 +146,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 16,
   },
+  rowPressed: { backgroundColor: colors.greenTint },
   avatar: {
     width: 40,
     height: 40,
@@ -100,6 +157,8 @@ const styles = StyleSheet.create({
   },
   avatarLetter: { fontSize: 16, fontWeight: 'bold', color: colors.green },
   rowText: { flex: 1, gap: 2 },
-  name: { fontSize: 14, fontWeight: 'bold', color: colors.text },
-  email: { fontSize: 12, color: colors.textLight },
+  rowTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  name: { flex: 1, fontSize: 14, fontWeight: 'bold', color: colors.text },
+  time: { fontSize: 12, color: colors.textLight },
+  preview: { fontSize: 13, color: colors.textLight },
 });

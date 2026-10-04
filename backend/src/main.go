@@ -57,6 +57,7 @@ func main() {
 	api.HandleFunc("/users/me/calendars", getMyCalendarsHandler).Methods("GET")
 	api.HandleFunc("/users/{userID}", getUserHandler).Methods("GET")
 	api.HandleFunc("/users", createUserHandler).Methods("POST")
+	api.HandleFunc("/messages", getConversationsHandler).Methods("GET")
 	api.HandleFunc("/messages", createMessageHandler).Methods("POST")
 	api.HandleFunc("/messages/{userA}/{userB}", getMessagesHandler).Methods("GET")
 
