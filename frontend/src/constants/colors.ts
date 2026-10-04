@@ -14,6 +14,8 @@ export const colors = {
   goldTint: '#F5F3ED',
   /** Card outlines. */
   border: '#E2E8E5',
+  /** Outlines that need to stand out more than `border`, like the profile button on Home. */
+  grey: '#A9B2AE',
   /** Main text. */
   text: '#111111',
   /** Secondary text, like emails and timestamps. */

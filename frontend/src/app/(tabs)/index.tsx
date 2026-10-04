@@ -136,6 +136,9 @@ const styles = StyleSheet.create({
     height: 48,
     borderRadius: 24,
     backgroundColor: colors.greenTint,
+    // The grey ring makes it look like a button (it opens your profile).
+    borderWidth: 2,
+    borderColor: colors.grey,
     alignItems: 'center',
     justifyContent: 'center',
   },
