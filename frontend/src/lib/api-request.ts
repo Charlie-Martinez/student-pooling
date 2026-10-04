@@ -63,5 +63,10 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     throw new ApiError(message, response.status);
   }
 
+  // 204 means it worked but there's nothing to send back (like leaving a group).
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
   return response.json();
 }

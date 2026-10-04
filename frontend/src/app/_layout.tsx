@@ -37,6 +37,8 @@ function RootStack() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="chat/[userId]" />
         <Stack.Screen name="add-to-group/[userId]" />
+        <Stack.Screen name="create-group" />
+        <Stack.Screen name="group/[groupId]" />
       </Stack.Protected>
       <Stack.Protected guard={firebaseUser === null}>
         <Stack.Screen name="(auth)" />

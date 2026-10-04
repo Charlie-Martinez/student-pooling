@@ -24,7 +24,7 @@ const MAX_GROUP_NAME_LENGTH = 60;
 // Pick one of your groups to add a friend to, or make a new one for them.
 // Opened from a friend's "Group" button on the Friends tab.
 //
-// Only groups you made are listed, because only a group's maker can add
+// Only groups you own are listed, because only a group's owner can add
 // people to it.
 export default function AddToGroupScreen() {
   const router = useRouter();
@@ -133,7 +133,7 @@ export default function AddToGroupScreen() {
               <Text style={styles.errorText}>{loadError}</Text>
             ) : groups.length === 0 ? (
               <Text style={styles.emptyText}>
-                You haven&apos;t made any groups yet. Make one below.
+                You don&apos;t own any groups yet. Make one below.
               </Text>
             ) : (
               groups.map((group) => {

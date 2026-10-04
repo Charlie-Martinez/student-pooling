@@ -1,9 +1,11 @@
 import { Feather } from '@expo/vector-icons';
 import { Link } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { GroupCard } from '@/components/group-card';
 import { colors } from '@/constants/colors';
+import { useGroups } from '@/lib/use-groups';
 import { useUser } from '@/lib/user-context';
 
 export default function HomeScreen() {
@@ -41,9 +43,16 @@ export default function HomeScreen() {
             <Text style={styles.greeting}>Hey, {user.firstName}!</Text>
             <Text style={styles.greetingSmall}>Ready to share a ride today?</Text>
           </View>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarLetter}>{user.firstName[0]}</Text>
-          </View>
+          <Link href="/profile" asChild>
+            <Pressable
+              style={({ pressed }) => [styles.avatar, pressed && styles.avatarPressed]}
+              accessibilityRole="button"
+              accessibilityLabel="Your profile"
+              hitSlop={8}
+            >
+              <Text style={styles.avatarLetter}>{user.firstName[0]}</Text>
+            </Pressable>
+          </Link>
         </View>
 
         {/* The hero card which is empty for now until groups exist in the backend. */}
@@ -66,7 +75,7 @@ export default function HomeScreen() {
             </Pressable>
           </Link>
 
-          <Link href="/offer-ride" asChild>
+          <Link href="/create-group" asChild>
             <Pressable style={styles.actionCard}>
               <View style={styles.iconSquareGold}>
                 <Feather name="plus" size={20} color={colors.gold} />
@@ -77,8 +86,32 @@ export default function HomeScreen() {
           </Link>
         </View>
 
+        <YourGroups myId={user.id} />
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+// The groups you're in. Reloads whenever Home comes into view, so a group
+// made on the Start a Group screen shows up as soon as you come back.
+function YourGroups({ myId }: { myId: string }) {
+  const { groups, loading, error } = useGroups();
+
+  return (
+    <View style={styles.groupsSection}>
+      <Text style={styles.sectionTitle}>Your groups</Text>
+      {loading ? (
+        <ActivityIndicator color={colors.green} />
+      ) : error !== '' ? (
+        <Text style={styles.groupsNote}>{error}</Text>
+      ) : groups.length === 0 ? (
+        <Text style={styles.groupsNote}>
+          You&apos;re not in any groups yet. Start one above.
+        </Text>
+      ) : (
+        groups.map((group) => <GroupCard key={group.id} group={group} myId={myId} />)
+      )}
+    </View>
   );
 }
 
@@ -102,6 +135,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  avatarPressed: { opacity: 0.6 },
   avatarLetter: { fontSize: 20, fontWeight: 'bold', color: colors.green },
 
   greenCard: {
@@ -142,5 +176,9 @@ const styles = StyleSheet.create({
   },
   actionTitle: { fontSize: 15, fontWeight: 'bold', color: colors.text },
   actionSub: { fontSize: 11, color: colors.textLight },
+
+  groupsSection: { gap: 8 },
+  sectionTitle: { fontSize: 13, fontWeight: 'bold', color: colors.textLight },
+  groupsNote: { fontSize: 14, color: colors.textLight },
 
 });

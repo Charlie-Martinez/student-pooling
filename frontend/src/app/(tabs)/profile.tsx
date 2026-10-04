@@ -1,3 +1,5 @@
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,12 +9,14 @@ import { useAuth } from '@/lib/auth-context';
 import { confirmAction } from '@/lib/confirm';
 import { useUser } from '@/lib/user-context';
 
+// Not in the tab bar. Opened by tapping your initial at the top of Home.
 export default function ProfileScreen() {
   const { user, loading, error } = useUser();
 
   if (loading) {
     return (
       <SafeAreaView style={styles.page}>
+        <TopBar />
         <Text style={styles.message}>Loading...</Text>
       </SafeAreaView>
     );
@@ -22,6 +26,7 @@ export default function ProfileScreen() {
   if (error !== '') {
     return (
       <SafeAreaView style={styles.page}>
+        <TopBar />
         <View style={styles.content}>
           <Text style={styles.message}>{error}</Text>
           <LogOutButton />
@@ -33,6 +38,7 @@ export default function ProfileScreen() {
   if (user === null) {
     return (
       <SafeAreaView style={styles.page}>
+        <TopBar />
         <View style={styles.content}>
           <Text style={styles.message}>No user to show.</Text>
           <LogOutButton />
@@ -43,6 +49,7 @@ export default function ProfileScreen() {
 
   return (
     <SafeAreaView style={styles.page}>
+      <TopBar />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.header}>
           <View style={styles.avatar}>
@@ -79,6 +86,21 @@ export default function ProfileScreen() {
         <LogOutButton />
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+// Back arrow and title. Profile isn't in the tab bar, so this is the obvious
+// way out. It always goes to Home since that's the only way in.
+function TopBar() {
+  const router = useRouter();
+
+  return (
+    <View style={styles.topBar}>
+      <Pressable onPress={() => router.navigate('/')} hitSlop={12} accessibilityLabel="Back">
+        <Ionicons name="chevron-back" size={26} color={colors.green} />
+      </Pressable>
+      <Text style={styles.topBarTitle}>Profile</Text>
+    </View>
   );
 }
 
@@ -125,6 +147,18 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.background },
   content: { padding: 20, gap: 12 },
   message: { padding: 20, fontSize: 16, color: colors.textLight },
+
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    backgroundColor: colors.white,
+    borderBottomColor: colors.border,
+    borderBottomWidth: 1,
+  },
+  topBarTitle: { flex: 1, fontSize: 18, fontWeight: 'bold', color: colors.text },
 
   header: { alignItems: 'center', gap: 6, paddingVertical: 16 },
   avatar: {

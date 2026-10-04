@@ -11,14 +11,16 @@ import (
 	"github.com/gorilla/mux"
 )
 
-// A carpool group: a name, the person who made it (usually the driver), and
-// its members. Saved in the database as:
+// A carpool group: a name, an owner (whoever made it, usually the driver,
+// until they give it to someone else), and its members. Only the owner can
+// add or remove people, give the group away, or delete it. Everyone else can
+// leave. Saved in the database as:
 //
 //	groups/{groupID}               the group itself
 //	userGroups/{userID}/{groupID}  true for every group someone is in
 //
 // userGroups lets someone load their groups without reading every group.
-// Find Ride and Offer Ride will build on this later.
+// Find Ride will build on this later.
 
 // maxGroupNameLength is the longest a group name can be.
 const maxGroupNameLength = 60
@@ -133,60 +135,33 @@ func createGroupHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	response, err := toGroupResponse(group)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "Failed to load group members")
+	writeGroup(w, http.StatusCreated, group)
+}
+
+// getGroupHandler returns group {groupID}. Only its members can see it.
+func getGroupHandler(w http.ResponseWriter, r *http.Request) {
+	_, group, ok := groupSetup(w, r)
+	if !ok {
 		return
 	}
 
-	writeJSON(w, http.StatusCreated, response)
+	writeGroup(w, http.StatusOK, group)
 }
 
 // addGroupMemberHandler adds someone to group {groupID}. Only the group's
 // owner can add people, and only their friends. Body: {"userId": "..."}.
 func addGroupMemberHandler(w http.ResponseWriter, r *http.Request) {
-	if db == nil {
-		writeError(w, http.StatusServiceUnavailable, "Firebase database is not configured yet. Set FIREBASE_DB_URL and a valid service account file first.")
-		return
-	}
-
-	// Must be signed in. This also tells us who's asking (see auth.go).
-	userID, _, err := getSignedInUser(r)
-	if err != nil {
-		writeError(w, http.StatusUnauthorized, err.Error())
-		return
-	}
-
-	groupID := mux.Vars(r)["groupID"]
-	if err := validateID(groupID); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-
-	var body struct {
-		UserID string `json:"userId"`
-	}
-	if err := decodeJSON(w, r, &body); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	newMemberID := strings.TrimSpace(body.UserID)
-	if err := validateID(newMemberID); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-
-	group, exists, err := loadGroup(groupID)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "Failed to load group")
-		return
-	}
-	if !exists {
-		writeError(w, http.StatusNotFound, "Group not found")
+	userID, group, ok := groupSetup(w, r)
+	if !ok {
 		return
 	}
 	if group.OwnerID != userID {
-		writeError(w, http.StatusForbidden, "Only the person who made the group can add people")
+		writeError(w, http.StatusForbidden, "Only the group's owner can add people")
+		return
+	}
+
+	newMemberID, ok := decodeUserIDBody(w, r)
+	if !ok {
 		return
 	}
 	if group.MemberIDs[newMemberID] {
@@ -205,8 +180,8 @@ func addGroupMemberHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	err = updatePaths(map[string]interface{}{
-		"groups/" + groupID + "/memberIds/" + newMemberID: true,
-		"userGroups/" + newMemberID + "/" + groupID:       true,
+		"groups/" + group.ID + "/memberIds/" + newMemberID: true,
+		"userGroups/" + newMemberID + "/" + group.ID:       true,
 	})
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "Failed to add to group")
@@ -214,13 +189,196 @@ func addGroupMemberHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	group.MemberIDs[newMemberID] = true
+	writeGroup(w, http.StatusOK, group)
+}
+
+// removeGroupMemberHandler takes {userID} out of group {groupID}. Only the
+// owner can do this, and they can't remove themselves (see leaveGroupHandler).
+func removeGroupMemberHandler(w http.ResponseWriter, r *http.Request) {
+	userID, group, ok := groupSetup(w, r)
+	if !ok {
+		return
+	}
+	if group.OwnerID != userID {
+		writeError(w, http.StatusForbidden, "Only the group's owner can remove people")
+		return
+	}
+
+	memberID := mux.Vars(r)["userID"]
+	if err := validateID(memberID); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if memberID == group.OwnerID {
+		writeError(w, http.StatusBadRequest, "You can't remove yourself. Give the group to someone else or delete it.")
+		return
+	}
+	if !group.MemberIDs[memberID] {
+		writeError(w, http.StatusNotFound, "They're not in this group")
+		return
+	}
+
+	if err := removeFromGroup(group.ID, memberID); err != nil {
+		writeError(w, http.StatusInternalServerError, "Failed to remove from group")
+		return
+	}
+
+	delete(group.MemberIDs, memberID)
+	writeGroup(w, http.StatusOK, group)
+}
+
+// leaveGroupHandler takes the signed in person out of group {groupID}. The
+// owner can't leave, so a group always has one. They have to give it to
+// someone else or delete it first.
+func leaveGroupHandler(w http.ResponseWriter, r *http.Request) {
+	userID, group, ok := groupSetup(w, r)
+	if !ok {
+		return
+	}
+	if group.OwnerID == userID {
+		writeError(w, http.StatusBadRequest, "You own this group. Give it to someone else or delete it first.")
+		return
+	}
+
+	if err := removeFromGroup(group.ID, userID); err != nil {
+		writeError(w, http.StatusInternalServerError, "Failed to leave group")
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// transferGroupHandler makes another member the owner of group {groupID}.
+// Only the current owner can do this, and they stay in the group as a
+// regular member. Body: {"userId": "..."}.
+func transferGroupHandler(w http.ResponseWriter, r *http.Request) {
+	userID, group, ok := groupSetup(w, r)
+	if !ok {
+		return
+	}
+	if group.OwnerID != userID {
+		writeError(w, http.StatusForbidden, "Only the group's owner can give it to someone else")
+		return
+	}
+
+	newOwnerID, ok := decodeUserIDBody(w, r)
+	if !ok {
+		return
+	}
+	if newOwnerID == userID {
+		writeError(w, http.StatusBadRequest, "You already own this group")
+		return
+	}
+	if !group.MemberIDs[newOwnerID] {
+		writeError(w, http.StatusBadRequest, "They have to be in the group first")
+		return
+	}
+
+	if err := db.NewRef("groups").Child(group.ID).Child("ownerId").Set(ctx, newOwnerID); err != nil {
+		writeError(w, http.StatusInternalServerError, "Failed to change owner")
+		return
+	}
+
+	group.OwnerID = newOwnerID
+	writeGroup(w, http.StatusOK, group)
+}
+
+// deleteGroupHandler deletes group {groupID} for everyone in it. Only the
+// owner can do this.
+func deleteGroupHandler(w http.ResponseWriter, r *http.Request) {
+	userID, group, ok := groupSetup(w, r)
+	if !ok {
+		return
+	}
+	if group.OwnerID != userID {
+		writeError(w, http.StatusForbidden, "Only the group's owner can delete it")
+		return
+	}
+
+	changes := map[string]interface{}{"groups/" + group.ID: nil}
+	for memberID := range group.MemberIDs {
+		changes["userGroups/"+memberID+"/"+group.ID] = nil
+	}
+	if err := updatePaths(changes); err != nil {
+		writeError(w, http.StatusInternalServerError, "Failed to delete group")
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// groupSetup does the checks every endpoint with {groupID} starts with: the
+// person is signed in, the group exists, and they're in it. People who aren't
+// in a group get the same 404 as a group that doesn't exist, so they can't
+// find out which groups exist. It writes the error response itself, so
+// callers just return when ok is false.
+func groupSetup(w http.ResponseWriter, r *http.Request) (userID string, group Group, ok bool) {
+	if db == nil {
+		writeError(w, http.StatusServiceUnavailable, "Firebase database is not configured yet. Set FIREBASE_DB_URL and a valid service account file first.")
+		return "", Group{}, false
+	}
+
+	// Must be signed in. This also tells us who's asking (see auth.go).
+	userID, _, err := getSignedInUser(r)
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, err.Error())
+		return "", Group{}, false
+	}
+
+	groupID := mux.Vars(r)["groupID"]
+	if err := validateID(groupID); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return "", Group{}, false
+	}
+
+	group, exists, err := loadGroup(groupID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Failed to load group")
+		return "", Group{}, false
+	}
+	if !exists || !group.MemberIDs[userID] {
+		writeError(w, http.StatusNotFound, "Group not found")
+		return "", Group{}, false
+	}
+
+	return userID, group, true
+}
+
+// decodeUserIDBody reads a {"userId": "..."} body. It writes the error
+// response itself, so callers just return when ok is false.
+func decodeUserIDBody(w http.ResponseWriter, r *http.Request) (string, bool) {
+	var body struct {
+		UserID string `json:"userId"`
+	}
+	if err := decodeJSON(w, r, &body); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return "", false
+	}
+
+	id := strings.TrimSpace(body.UserID)
+	if err := validateID(id); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return "", false
+	}
+	return id, true
+}
+
+// removeFromGroup takes one person out of a group, from both sides.
+func removeFromGroup(groupID, memberID string) error {
+	return updatePaths(map[string]interface{}{
+		"groups/" + groupID + "/memberIds/" + memberID: nil,
+		"userGroups/" + memberID + "/" + groupID:       nil,
+	})
+}
+
+// writeGroup sends a group back with its members' names filled in.
+func writeGroup(w http.ResponseWriter, status int, group Group) {
 	response, err := toGroupResponse(group)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "Failed to load group members")
 		return
 	}
-
-	writeJSON(w, http.StatusOK, response)
+	writeJSON(w, status, response)
 }
 
 // loadGroup reads one group. exists is false if there's no such group.

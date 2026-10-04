@@ -74,12 +74,12 @@ function UserTabs() {
       />
 
       <Tabs.Screen
-        name="offer-ride"
+        name="groups"
         options={{
-          title: 'Offer Ride',
+          title: 'Groups',
           tabBarIcon: ({ color, focused }) => (
             <Ionicons
-              name={focused ? 'close-circle' : 'close-circle-outline'}
+              name={focused ? 'car' : 'car-outline'}
               size={22}
               color={color}
             />
@@ -115,17 +115,13 @@ function UserTabs() {
         }}
       />
 
+      {/* Not in the tab bar. You get here by tapping your initial at the top
+          of Home. It stays a tab so it can read useUser() like the others. */}
       <Tabs.Screen
         name="profile"
         options={{
           title: 'Profile',
-          tabBarIcon: ({ color, focused }) => (
-            <Ionicons
-              name={focused ? 'person' : 'person-outline'}
-              size={22}
-              color={color}
-            />
-          ),
+          href: null,
         }}
       />
     </Tabs>

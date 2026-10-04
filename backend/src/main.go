@@ -73,7 +73,12 @@ func main() {
 	// Groups (see groups.go)
 	api.HandleFunc("/groups", getMyGroupsHandler).Methods("GET")
 	api.HandleFunc("/groups", createGroupHandler).Methods("POST")
+	api.HandleFunc("/groups/{groupID}", getGroupHandler).Methods("GET")
+	api.HandleFunc("/groups/{groupID}", deleteGroupHandler).Methods("DELETE")
 	api.HandleFunc("/groups/{groupID}/members", addGroupMemberHandler).Methods("POST")
+	api.HandleFunc("/groups/{groupID}/members/{userID}", removeGroupMemberHandler).Methods("DELETE")
+	api.HandleFunc("/groups/{groupID}/leave", leaveGroupHandler).Methods("POST")
+	api.HandleFunc("/groups/{groupID}/owner", transferGroupHandler).Methods("PUT")
 
 	port := os.Getenv("PORT")
 	if port == "" {

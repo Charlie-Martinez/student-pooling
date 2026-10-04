@@ -54,7 +54,8 @@ Step by step:
 7. **Stay logged in.** Tokens expire after about an hour and the Firebase
    library gets a new one. Closing and reopening the app keeps you logged in.
 8. **Log out.** Firebase forgets the token and the app goes back to the login
-   screen. The **Log out** button at the bottom of the Profile tab does this.
+   screen. The **Log out** button at the bottom of the profile screen (tap your initial
+   at the top of Home) does this.
 
 The server never trusts an ID or email sent in a request body, because anyone
 can send a request. It only trusts what's inside the token (except in dev mode,
@@ -122,7 +123,12 @@ See [How login works](#how-login-works) above.
 | POST   | `/friends/requests/{userID}/accept` | Accept their request                                        |
 | GET    | `/groups`                       | Groups you're in, newest first (see [Groups](#groups))          |
 | POST   | `/groups`                       | Make a group: `{"name": "..."}`                                 |
+| GET    | `/groups/{groupID}`             | One group (you have to be in it)                                |
+| DELETE | `/groups/{groupID}`             | Delete a group you own, for everyone in it                      |
 | POST   | `/groups/{groupID}/members`     | Add a friend to your group: `{"userId": "..."}`                 |
+| DELETE | `/groups/{groupID}/members/{userID}` | Remove someone from your group                             |
+| POST   | `/groups/{groupID}/leave`       | Leave a group (not if you own it)                               |
+| PUT    | `/groups/{groupID}/owner`       | Make another member the owner: `{"userId": "..."}`              |
 
 A user generally looks like:
 
@@ -172,12 +178,20 @@ all saves or none of it does.
 
 ### Groups
 
-A carpool group has a name, the person who made it (`ownerId`, usually the
-driver), and its members. The code is in `src/groups.go`.
+A carpool group has a name, an owner (`ownerId`, whoever made it, usually the
+driver, until they give it to someone else), and its members. The code is in
+`src/groups.go`.
 
 - Making a group makes you its owner and only member.
-- Only the owner can add people, and only people who are their friends.
-- `GET /groups` returns each group with its members' names and emails filled in:
+- Only the owner can add people (only their friends), remove people, give
+  the group to another member, or delete it.
+- Everyone except the owner can leave. The owner has to give the group to
+  someone else or delete it first, so a group always has an owner. They also
+  can't remove themselves.
+- Only members can see a group. Anyone else gets the same `404` as a group
+  that doesn't exist.
+- Leaving and deleting answer with `204 No Content`. The other endpoints send
+  back the updated group, with its members' names and emails filled in:
 
 ```json
 {
@@ -190,8 +204,8 @@ driver), and its members. The code is in `src/groups.go`.
 ```
 
 Groups are saved at `groups/{groupID}`, and `userGroups/{userID}/{groupID}`
-lists the groups each person is in. There's no way to remove members, leave,
-or delete a group yet.
+lists the groups each person is in. Removing someone or deleting a group
+updates both in one write.
 
 ### Google Calendar
 
