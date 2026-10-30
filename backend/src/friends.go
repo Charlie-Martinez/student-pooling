@@ -374,6 +374,7 @@ func canContact(a, b string) (bool, error) {
 	return shareGroup(a, b)
 }
 
+// shareGroup says if a and b are in at least one group together.
 func shareGroup(a, b string) (bool, error) {
 	groupsA, err := loadIDSet("userGroups/" + a)
 	if err != nil {

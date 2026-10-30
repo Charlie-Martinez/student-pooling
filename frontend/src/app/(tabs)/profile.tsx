@@ -24,6 +24,7 @@ import { useUser } from '@/lib/user-context';
 
 /**
  * Not in the tab bar. Opened by tapping your initial at the top of Home.
+ * Shows your details, your campus schedules, and log out.
  */
 export default function ProfileScreen() {
   const { user, loading, error } = useUser();

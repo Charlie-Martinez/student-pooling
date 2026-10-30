@@ -17,8 +17,10 @@ import (
 // at preferenceSets/{userID}/{setID} instead of in the profile, since
 // PUT /users/me replaces the whole profile. Times look like "08:30".
 
+// weekdays are the day keys we save, in week order.
 var weekdays = []string{"mon", "tue", "wed", "thu", "fri", "sat", "sun"}
 
+// dayNames turns a day key into the full name for error messages.
 var dayNames = map[string]string{
 	"mon": "Monday",
 	"tue": "Tuesday",
@@ -29,7 +31,8 @@ var dayNames = map[string]string{
 	"sun": "Sunday",
 }
 
-// Keep this the same as PARKING_DECKS in frontend/src/components/schedule.tsx.
+// parkingDecks are the decks people can pick. Keep it the same as
+// PARKING_DECKS in frontend/src/components/schedule.tsx.
 var parkingDecks = []string{
 	"Central Deck",
 	"Cone Deck 1",
@@ -49,6 +52,8 @@ const (
 	maxGroupSize = 6
 )
 
+// PreferenceSet is one of someone's campus schedules: which days, when they
+// want to get there and leave, and which decks work for them.
 type PreferenceSet struct {
 	ID             string   `json:"id"`
 	Days           []string `json:"days"`
@@ -58,18 +63,23 @@ type PreferenceSet struct {
 	DepartureDecks []string `json:"departureDecks"`
 }
 
+// GroupSchedule is when a group rides, set by the owner (the driver).
 type GroupSchedule struct {
 	Days          []string `json:"days"`
 	ArriveBy      string   `json:"arriveBy"`
 	ArrivalDeck   string   `json:"arrivalDeck"`
 	LeaveAt       string   `json:"leaveAt"`
 	DepartureDeck string   `json:"departureDeck"`
-	MaxMembers    int      `json:"maxMembers"` // driver included
-	Listed        bool     `json:"listed"`     // shows up on Find Ride
+	// MaxMembers is the group size, driver included.
+	MaxMembers int `json:"maxMembers"`
+	// Listed means the group shows up on Find Ride.
+	Listed bool `json:"listed"`
 }
 
 // --- Preference sets ---
 
+// getMyPreferenceSetsHandler lists the signed in person's preference sets,
+// sorted by their first day.
 func getMyPreferenceSetsHandler(w http.ResponseWriter, r *http.Request) {
 	userID, ok := signedInSetup(w, r)
 	if !ok {
@@ -84,6 +94,8 @@ func getMyPreferenceSetsHandler(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, sets)
 }
 
+// createPreferenceSetHandler adds a preference set for the signed in person.
+// It answers 409 if one of its days is already in another set.
 func createPreferenceSetHandler(w http.ResponseWriter, r *http.Request) {
 	userID, ok := signedInSetup(w, r)
 	if !ok {
@@ -105,6 +117,7 @@ func createPreferenceSetHandler(w http.ResponseWriter, r *http.Request) {
 	savePreferenceSet(w, userID, set, others, http.StatusCreated)
 }
 
+// updatePreferenceSetHandler replaces the signed in person's set {setID}.
 func updatePreferenceSetHandler(w http.ResponseWriter, r *http.Request) {
 	userID, ok := signedInSetup(w, r)
 	if !ok {
@@ -139,6 +152,8 @@ func updatePreferenceSetHandler(w http.ResponseWriter, r *http.Request) {
 	savePreferenceSet(w, userID, set, others, http.StatusOK)
 }
 
+// deletePreferenceSetHandler deletes the signed in person's set {setID}. It
+// answers 204 No Content.
 func deletePreferenceSetHandler(w http.ResponseWriter, r *http.Request) {
 	userID, ok := signedInSetup(w, r)
 	if !ok {
@@ -179,6 +194,7 @@ func savePreferenceSet(w http.ResponseWriter, userID string, set PreferenceSet, 
 	writeJSON(w, status, set)
 }
 
+// loadPreferenceSets reads someone's preference sets, sorted by first day.
 func loadPreferenceSets(userID string) ([]PreferenceSet, error) {
 	var saved map[string]PreferenceSet
 	if err := db.NewRef("preferenceSets").Child(userID).Get(ctx, &saved); err != nil {
@@ -196,6 +212,7 @@ func loadPreferenceSets(userID string) ([]PreferenceSet, error) {
 	return sets, nil
 }
 
+// validatePreferenceSet checks a set and tidies it up in place.
 func validatePreferenceSet(set *PreferenceSet) error {
 	days := cleanDays(set.Days)
 	if len(days) == 0 {
@@ -242,6 +259,8 @@ func findOverlappingDay(set PreferenceSet, others []PreferenceSet) string {
 
 // --- Group schedules ---
 
+// updateGroupScheduleHandler sets group {groupID}'s schedule. Only the owner
+// can do this.
 func updateGroupScheduleHandler(w http.ResponseWriter, r *http.Request) {
 	userID, group, ok := groupSetup(w, r)
 	if !ok {
@@ -271,6 +290,8 @@ func updateGroupScheduleHandler(w http.ResponseWriter, r *http.Request) {
 	writeGroup(w, http.StatusOK, group)
 }
 
+// validateGroupSchedule checks a group's schedule and tidies it up in place.
+// The size can't go below how many people are already in it.
 func validateGroupSchedule(schedule *GroupSchedule, memberCount int) error {
 	days := cleanDays(schedule.Days)
 	if len(days) == 0 {
@@ -302,7 +323,8 @@ func validateGroupSchedule(schedule *GroupSchedule, memberCount int) error {
 	return nil
 }
 
-// Groups without a schedule max out at maxGroupSize.
+// isGroupFull says if a group has no room left. Groups without a schedule
+// max out at maxGroupSize.
 func isGroupFull(group Group) bool {
 	if group.Schedule == nil {
 		return len(group.MemberIDs) >= maxGroupSize
@@ -312,8 +334,7 @@ func isGroupFull(group Group) bool {
 
 // --- Helpers ---
 
-// cleanDays keeps real days only, in order, no repeats. cleanDecks does the
-// same for decks.
+// cleanDays keeps real days only, in order, no repeats.
 func cleanDays(days []string) []string {
 	cleaned := []string{}
 	for _, day := range weekdays {
@@ -324,6 +345,7 @@ func cleanDays(days []string) []string {
 	return cleaned
 }
 
+// cleanDecks keeps decks from parkingDecks only, in order, no repeats.
 func cleanDecks(decks []string) []string {
 	cleaned := []string{}
 	for _, deck := range parkingDecks {
@@ -334,7 +356,8 @@ func cleanDecks(decks []string) []string {
 	return cleaned
 }
 
-// cleanTimes also turns "9:30" into "09:30".
+// cleanTimes checks both times and that leaving is after arriving. It also
+// turns "9:30" into "09:30".
 func cleanTimes(arriveBy, leaveAt string) (string, string, error) {
 	arrive, err := parseClock(arriveBy)
 	if err != nil {
@@ -351,7 +374,7 @@ func cleanTimes(arriveBy, leaveAt string) (string, string, error) {
 }
 
 // parseClock turns "08:30" into 510 (minutes after midnight) so times are
-// easy to compare. formatClock goes back the other way.
+// easy to compare.
 func parseClock(value string) (int, error) {
 	parsed, err := time.Parse("15:04", strings.TrimSpace(value))
 	if err != nil {
@@ -360,6 +383,7 @@ func parseClock(value string) (int, error) {
 	return parsed.Hour()*60 + parsed.Minute(), nil
 }
 
+// formatClock turns 510 back into "08:30".
 func formatClock(minutes int) string {
 	return fmt.Sprintf("%02d:%02d", minutes/60, minutes%60)
 }

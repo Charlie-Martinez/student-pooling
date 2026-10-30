@@ -20,8 +20,10 @@ import (
 // friend requests: addressShares, addressShareRequests and
 // sentAddressShareRequests.
 
+// campusAddress is where every pickup route ends.
 const campusAddress = "9201 University City Blvd, Charlotte, NC 28223"
 
+// What GET /address-shares says about each person.
 const (
 	addressStatusNone      = "none"
 	addressStatusShared    = "shared"    // you both agreed
@@ -30,6 +32,7 @@ const (
 	addressStatusRider     = "rider"     // they ride in a group you drive
 )
 
+// GroupMessage is one message in a group chat.
 type GroupMessage struct {
 	ID       string    `json:"id"`
 	SenderID string    `json:"senderId"`
@@ -37,24 +40,31 @@ type GroupMessage struct {
 	SentAt   time.Time `json:"sentAt"`
 }
 
-// RoutePlan only has first names, never addresses.
+// RoutePlan is the pickup order for a group. It only has first names, never
+// addresses.
 type RoutePlan struct {
-	Stops   []RouteStop `json:"stops"`
-	Minutes int         `json:"minutes"`
+	Stops []RouteStop `json:"stops"`
+	// Minutes is how long the whole drive to campus takes.
+	Minutes int `json:"minutes"`
 }
 
+// RouteStop is one rider to pick up.
 type RouteStop struct {
 	UserID    string `json:"userId"`
 	FirstName string `json:"firstName"`
 }
 
+// AddressShare is where you stand with one person on sharing addresses.
 type AddressShare struct {
-	Status      string `json:"status"`
-	HomeAddress string `json:"homeAddress,omitempty"` // only if you're allowed to see it
+	Status string `json:"status"`
+	// HomeAddress is only filled in if you're allowed to see it.
+	HomeAddress string `json:"homeAddress,omitempty"`
 }
 
 // --- Group chat ---
 
+// getGroupMessagesHandler returns group {groupID}'s chat, oldest first. Only
+// members can see it.
 func getGroupMessagesHandler(w http.ResponseWriter, r *http.Request) {
 	_, group, ok := groupSetup(w, r)
 	if !ok {
@@ -77,6 +87,8 @@ func getGroupMessagesHandler(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, messages)
 }
 
+// sendGroupMessageHandler sends a message to group {groupID}. Only members can
+// send. Body: {"content": "..."}.
 func sendGroupMessageHandler(w http.ResponseWriter, r *http.Request) {
 	userID, group, ok := groupSetup(w, r)
 	if !ok {
@@ -113,7 +125,8 @@ func sendGroupMessageHandler(w http.ResponseWriter, r *http.Request) {
 // --- Pickup order ---
 
 // getGroupRouteHandler gets the quickest order for the driver to pick
-// everyone up.
+// everyone up in group {groupID}. Only members can see it. It answers 503
+// without GOOGLE_MAPS_API_KEY.
 func getGroupRouteHandler(w http.ResponseWriter, r *http.Request) {
 	_, group, ok := groupSetup(w, r)
 	if !ok {
@@ -182,12 +195,16 @@ func getGroupRouteHandler(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, plan)
 }
 
+// mapsAPIKey is GOOGLE_MAPS_API_KEY, or "" if it isn't set.
 func mapsAPIKey() string {
 	return strings.TrimSpace(os.Getenv("GOOGLE_MAPS_API_KEY"))
 }
 
 // --- Address sharing ---
 
+// getAddressSharesHandler answers a map by user ID of everyone the signed in
+// person has offered to, been offered by, or shares with. The owner of a
+// group also gets their riders' addresses.
 func getAddressSharesHandler(w http.ResponseWriter, r *http.Request) {
 	userID, ok := signedInSetup(w, r)
 	if !ok {
@@ -257,7 +274,8 @@ func getAddressSharesHandler(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, shares)
 }
 
-// offerAddressShareHandler offers to share, or says yes if they already offered.
+// offerAddressShareHandler offers to share addresses with {userID}, or says
+// yes if they already offered. Only friends and group-mates.
 func offerAddressShareHandler(w http.ResponseWriter, r *http.Request) {
 	userID, otherID, ok := addressShareSetup(w, r)
 	if !ok {
@@ -317,8 +335,8 @@ func offerAddressShareHandler(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"addressStatus": addressStatusShared})
 }
 
-// stopAddressShareHandler clears everything between you two, so it works for
-// saying no, taking back your offer, or stopping.
+// stopAddressShareHandler clears everything between you and {userID}, so it
+// works for saying no, taking back your offer, or stopping.
 func stopAddressShareHandler(w http.ResponseWriter, r *http.Request) {
 	userID, otherID, ok := addressShareSetup(w, r)
 	if !ok {
@@ -359,6 +377,7 @@ func addressShareSetup(w http.ResponseWriter, r *http.Request) (userID string, o
 	return userID, otherID, true
 }
 
+// sharesAddress says if a and b both agreed to share addresses.
 func sharesAddress(a, b string) (bool, error) {
 	var shared bool
 	err := db.NewRef("addressShares").Child(a).Child(b).Get(ctx, &shared)

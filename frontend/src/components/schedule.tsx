@@ -1,4 +1,5 @@
-// Stuff the schedule screens share.
+// Days, decks, times and the chip and stepper buttons that the schedule form,
+// Find Ride, Home, Profile and the group screen share.
 
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -6,6 +7,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors } from '@/constants/colors';
 import { type Weekday } from '@/lib/api';
 
+/** The days of the week in order, starting Monday. */
 export const WEEKDAYS: { code: Weekday; short: string }[] = [
   { code: 'mon', short: 'Mon' },
   { code: 'tue', short: 'Tue' },
@@ -16,7 +18,7 @@ export const WEEKDAYS: { code: Weekday; short: string }[] = [
   { code: 'sun', short: 'Sun' },
 ];
 
-/** Keep this the same as parkingDecks in backend/src/schedules.go. */
+/** The decks people can pick. Keep it the same as parkingDecks in backend/src/schedules.go. */
 export const PARKING_DECKS = [
   'Central Deck',
   'Cone Deck 1',
@@ -31,9 +33,13 @@ export const PARKING_DECKS = [
 ];
 
 // The forms keep times as minutes after midnight, so 8:30 AM is 510.
+
+/** How many minutes the time buttons move by. */
 export const TIME_STEP = 15;
-export const EARLIEST_TIME = 5 * 60; // 5:00 AM
-export const LATEST_TIME = 23 * 60 + 45; // 11:45 PM
+/** 5:00 AM, the earliest time you can pick. */
+export const EARLIEST_TIME = 5 * 60;
+/** 11:45 PM, the latest time you can pick. */
+export const LATEST_TIME = 23 * 60 + 45;
 
 /** Turns "08:30" into 510. */
 export function clockToMinutes(clock: string) {
@@ -80,6 +86,7 @@ export function toggle<T>(list: T[], value: T): T[] {
   return [...list, value];
 }
 
+/** A pill button you can turn on and off, like a day or a deck. */
 export function ChoiceChip({
   label,
   selected,
@@ -104,6 +111,7 @@ export function ChoiceChip({
   );
 }
 
+/** A value with - and + buttons on each side, like a time or the group size. */
 export function Stepper({
   label,
   value,

@@ -347,6 +347,7 @@ type testGroupMessage struct {
 	ago      time.Duration
 }
 
+// testGroupMessages are the group chat messages to seed.
 var testGroupMessages = []testGroupMessage{
 	{"seed_gmsg_001", "seed_group_001", "test_user_001", "Morning! I'll pull up around 8:05 on Monday.", 20 * time.Hour},
 	{"seed_gmsg_002", "seed_group_001", "test_user_002", "Perfect, I'll be outside.", 19 * time.Hour},

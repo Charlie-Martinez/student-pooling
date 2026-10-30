@@ -25,7 +25,10 @@ const LEEWAY_OPTIONS = [
   { minutes: 60, label: '1 hour' },
 ];
 
-/** Groups that fit your schedule, best first. */
+/**
+ * The Find Ride tab: groups that fit your schedule, best first, with a button
+ * to ask to join.
+ */
 export default function FindRideScreen() {
   const router = useRouter();
   const { user } = useUser();

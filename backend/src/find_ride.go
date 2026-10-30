@@ -17,42 +17,53 @@ import (
 // both ways like friend requests: groupJoinRequests/{groupID}/{userID} and
 // userJoinRequests/{userID}/{groupID}.
 
-// In minutes.
+// How close a group's times have to be to yours on Find Ride, in minutes.
 const (
 	defaultLeewayMinutes = 30
 	maxLeewayMinutes     = 120
 )
 
-// Google Maps costs money per check, so only check the top few.
+// maxDetourChecks is how many matches get a detour. Google Maps costs money
+// per check, so only the top few.
 const maxDetourChecks = 10
 
-// Detours get rounded up to the next 10 minutes. Exact times could give away
-// where the driver lives.
+// detourStepMinutes is what detours get rounded up to. Exact times could give
+// away where the driver lives.
 const detourStepMinutes = 10
 
+// GroupMatch is one group on Find Ride. Members' names are left out until
+// they let you in.
 type GroupMatch struct {
-	ID            string        `json:"id"`
-	Name          string        `json:"name"`
-	Schedule      GroupSchedule `json:"schedule"`
-	MemberCount   int           `json:"memberCount"`
-	HasDriver     bool          `json:"hasDriver"` // owner has a car
-	MatchingDays  []string      `json:"matchingDays"`
-	DecksMatch    bool          `json:"decksMatch"`
-	MinutesOff    int           `json:"minutesOff"` // how far off your times are, added up
-	Requested     bool          `json:"requested"`
-	DetourMinutes int           `json:"detourMinutes,omitempty"` // left out without a Maps key
-	DriverHome    string        `json:"-"`                       // "-" means it's never sent to the app
+	ID          string        `json:"id"`
+	Name        string        `json:"name"`
+	Schedule    GroupSchedule `json:"schedule"`
+	MemberCount int           `json:"memberCount"`
+	// HasDriver means the owner has a car.
+	HasDriver    bool     `json:"hasDriver"`
+	MatchingDays []string `json:"matchingDays"`
+	DecksMatch   bool     `json:"decksMatch"`
+	// MinutesOff is how far off your times are on matching days, added up.
+	MinutesOff int  `json:"minutesOff"`
+	Requested  bool `json:"requested"`
+	// DetourMinutes is how far out of the way the driver would go. It's left
+	// out without a Maps key.
+	DetourMinutes int `json:"detourMinutes,omitempty"`
+	// DriverHome is only for addDetours. "-" means it's never sent to the app.
+	DriverHome string `json:"-"`
 }
 
+// FindRideResponse is what GET /groups/matches answers.
 type FindRideResponse struct {
-	HasSchedule bool         `json:"hasSchedule"` // false if you haven't made a preference set
+	// HasSchedule is false if you haven't made a preference set yet.
+	HasSchedule bool         `json:"hasSchedule"`
 	Matches     []GroupMatch `json:"matches"`
 }
 
 // --- Find Ride ---
 
-// findRideHandler lists groups that fit your schedule, best first. Groups you
-// asked to join always show so you can cancel.
+// findRideHandler lists listed groups that fit the signed in person's
+// schedule, best first. Groups they asked to join always show so they can
+// cancel. ?leeway= is in minutes.
 func findRideHandler(w http.ResponseWriter, r *http.Request) {
 	userID, ok := signedInSetup(w, r)
 	if !ok {
@@ -132,8 +143,9 @@ func findRideHandler(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, FindRideResponse{HasSchedule: true, Matches: matches})
 }
 
-// compareSchedule: a day matches if both times are within leeway minutes of
-// yours. Decks don't decide a match, they just make it a better one.
+// compareSchedule checks a group's schedule against your sets. A day matches
+// if both times are within leeway minutes of yours. Decks don't decide a
+// match, they just make it a better one.
 func compareSchedule(schedule GroupSchedule, sets []PreferenceSet, leeway int) GroupMatch {
 	match := GroupMatch{MatchingDays: []string{}}
 
@@ -167,6 +179,7 @@ func compareSchedule(schedule GroupSchedule, sets []PreferenceSet, leeway int) G
 	return match
 }
 
+// setForDay finds which of your sets has day in it.
 func setForDay(sets []PreferenceSet, day string) (PreferenceSet, bool) {
 	for _, set := range sets {
 		if slices.Contains(set.Days, day) {
@@ -176,6 +189,8 @@ func setForDay(sets []PreferenceSet, day string) (PreferenceSet, bool) {
 	return PreferenceSet{}, false
 }
 
+// sortMatches puts groups you asked to join first, then the most matching
+// days, then matching decks, then the closest times.
 func sortMatches(matches []GroupMatch) {
 	sort.Slice(matches, func(i, j int) bool {
 		a := matches[i]
@@ -219,7 +234,8 @@ func addDetours(matches []GroupMatch, riderHome string) {
 	}
 }
 
-// roundUpDetour: 3.2 becomes 10 and 12 becomes 20.
+// roundUpDetour rounds up to the next detourStepMinutes, so 3.2 becomes 10
+// and 12 becomes 20.
 func roundUpDetour(minutes float64) int {
 	steps := int(math.Ceil(minutes / detourStepMinutes))
 	if steps < 1 {
@@ -228,6 +244,7 @@ func roundUpDetour(minutes float64) int {
 	return steps * detourStepMinutes
 }
 
+// parseLeeway reads ?leeway=, using the default if it's missing.
 func parseLeeway(value string) (int, error) {
 	if value == "" {
 		return defaultLeewayMinutes, nil
@@ -240,6 +257,7 @@ func parseLeeway(value string) (int, error) {
 	return leeway, nil
 }
 
+// absInt is math.Abs for ints.
 func absInt(n int) int {
 	if n < 0 {
 		return -n
@@ -249,6 +267,8 @@ func absInt(n int) int {
 
 // --- Asking to join ---
 
+// askToJoinGroupHandler asks to join group {groupID}. Anyone signed in can
+// ask, as long as the group is listed on Find Ride and isn't full.
 func askToJoinGroupHandler(w http.ResponseWriter, r *http.Request) {
 	userID, ok := signedInSetup(w, r)
 	if !ok {
@@ -291,6 +311,7 @@ func askToJoinGroupHandler(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]bool{"requested": true})
 }
 
+// getJoinRequestsHandler lists who asked to join group {groupID}. Owner only.
 func getJoinRequestsHandler(w http.ResponseWriter, r *http.Request) {
 	userID, group, ok := groupSetup(w, r)
 	if !ok {
@@ -314,6 +335,7 @@ func getJoinRequestsHandler(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, people)
 }
 
+// acceptJoinRequestHandler lets {userID} into group {groupID}. Owner only.
 func acceptJoinRequestHandler(w http.ResponseWriter, r *http.Request) {
 	userID, group, ok := groupSetup(w, r)
 	if !ok {
@@ -354,8 +376,9 @@ func acceptJoinRequestHandler(w http.ResponseWriter, r *http.Request) {
 	writeGroup(w, http.StatusOK, group)
 }
 
-// deleteJoinRequestHandler is for the owner saying no, or you canceling your
-// own request.
+// deleteJoinRequestHandler removes {userID}'s request to join group
+// {groupID}. The owner can say no, or you can cancel your own. It answers 204
+// No Content.
 func deleteJoinRequestHandler(w http.ResponseWriter, r *http.Request) {
 	userID, ok := signedInSetup(w, r)
 	if !ok {

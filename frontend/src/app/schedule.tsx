@@ -33,8 +33,9 @@ import { apiRequest, errorMessage } from '@/lib/api-request';
 const MAX_GROUP_SIZE = 6;
 
 /**
- * Add or edit a schedule. Pass `setId` to edit one of yours, `groupId` for a
- * group's, or nothing to make a new one of yours.
+ * Add or edit a schedule. Opened from Profile and Find Ride for yours, or a
+ * group's schedule card for the group's. Pass `setId` to edit one of yours,
+ * `groupId` for a group's, or nothing to make a new one of yours.
  */
 export default function ScheduleScreen() {
   const router = useRouter();
