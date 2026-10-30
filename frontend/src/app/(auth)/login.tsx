@@ -5,7 +5,7 @@ import {
   TextInput,
   TouchableOpacity,
   View,
-  Image,
+  // Image, (for the Google button below)
   StyleSheet,
 } from 'react-native';
 
@@ -100,6 +100,8 @@ export default function Login() {
           <Text style={styles.orText}>Create new account</Text>
         </TouchableOpacity>
 
+        {/* Hiding Google sign in until it's finished, if we get around to figuring it out.
+
         <Text style={styles.orText}>or</Text>
 
         <TouchableOpacity style={styles.googleButton}>
@@ -112,6 +114,7 @@ export default function Login() {
             <Text style={styles.googleText}>Sign in with Google</Text>
           </View>
         </TouchableOpacity>
+        */}
       </View>
     </SafeAreaView>
   );
