@@ -123,18 +123,25 @@ curl.exe -H "Authorization: Dev test_user_002" http://localhost:8080/api/message
 | Alice   | Bob, Charlie, Diana | Evan, Hannah              | George             |
 | Bob     | Alice               |                           |                    |
 | Charlie | Alice, Evan         |                           |                    |
-| Diana   | Alice               |                           |                    |
+| Diana   | Alice, Hannah       |                           |                    |
 | Evan    | Charlie             |                           | Alice              |
 | George  |                     | Alice                     |                    |
-| Hannah  |                     |                           | Alice              |
+| Hannah  | Diana               |                           | Alice              |
+| Kevin   | Laura               |                           |                    |
+| Laura   | Kevin               |                           |                    |
 
 Everyone else starts with no friends, so they're good for testing search and
 sending requests.
 
-| Group                  | Owner | Members      |
-| ---------------------- | ----- | ------------ |
-| Monday Morning Commute | Alice | Alice, Bob   |
-| Uptown Crew            | Diana | Diana, Alice |
+| Group                  | Owner (driver) | Members      | Schedule                                       | Size |
+| ---------------------- | -------------- | ------------ | ---------------------------------------------- | ---- |
+| Monday Morning Commute | Alice          | Alice, Bob   | Mon, Wed: 8:30 AM to 3:00 PM, Union Deck       | 4    |
+| Uptown Crew            | Diana          | Diana, Alice | Tue, Thu: 9:30 AM to 5:00 PM, Cone Deck 1      | 4    |
+| Early Birds            | George         | George       | Mon, Wed, Fri: 7:45 AM to 1:00 PM, East Deck 1 | 4    |
+| North Side Riders      | Kevin          | Kevin, Laura | Tue, Thu: 10:00 AM to 4:30 PM, North Deck      | 3    |
+
+Every group is on Find Ride. Monday Morning Commute and Uptown Crew have a
+message or two in their group chats.
 
 Only a group's owner can add or remove people, make someone else the owner,
 or delete it. Everyone else can leave. So as Alice:
@@ -146,9 +153,27 @@ or delete it. Everyone else can leave. So as Alice:
   Charlie is a good one to try adding, since he's her friend but in neither
   group.
 
-Running `make seed` again puts all of this back the way it's listed here, even
-if you removed friends, accepted requests, or left or deleted the test groups
-while testing.
+### Test schedules, Find Ride and addresses
+
+Some things to try:
+
+- **Bob** sees Uptown Crew and North Side Riders on Find Ride. At 15 min only
+  Uptown Crew is left.
+- **Hannah** already asked to join Monday Morning Commute. Log in as
+  **Alice** and open that group to let her in.
+- **Alice** and **Bob** already share addresses, so they see each other's on
+  the group screen. Diana offered to share with Alice, so Alice can say yes.
+
+Pickup order needs a Google Maps key (see
+[Google Maps](backend/README.md#google-maps)).
+
+Running `make seed` again puts all of this back the way it was.
+
+### Demo accounts
+
+The test database also has made-up students and groups for presentations.
+Their emails start with `demo.` and the password is `TestPass123!`. `make seed`
+doesn't touch them.
 
 ## Testing vs production mode
 
@@ -198,18 +223,26 @@ the API description (`backend/openapi.yaml`) up to date.
   groups (a Groups tab, starting a group, adding friends, and a screen for
   each group where the owner can remove people, give the group to someone
   else, or delete it, and everyone else can leave).
+  - Edit Profile, on the profile screen.
+  - Campus schedules (Luke's preference sets) on the profile screen.
+  - Group schedules, set by the owner (the driver).
+  - Find Ride: groups that fit your schedule. You ask to join and the owner
+    lets you in or says no.
+  - Group chat for every group.
+  - Your next ride on Home, from your groups' schedules.
+  - Address sharing: home addresses stay hidden until both people agree. A
+    group's driver can always see their riders' addresses for pickups.
+  - Messages only between friends and people in the same group.
+  - Pickup order and detour times, once we have a Google Maps key.
 - **In progress:**
   - New messages show up by checking every 5 seconds while a chat is open,
     not instantly.
-  - "Sign in with Google" buttons are there but don't do anything. They need
-    OAuth client IDs from Google Cloud. Google sign in is also what will let
-    the app read people's Google Calendars, which the backend's
-    `GET /api/users/me/calendars` endpoint is ready for.
+  - "Sign in with Google" is hidden for now (commented out on the login and
+    sign up screens) until it's finished. It needs OAuth client IDs from
+    Google Cloud. Google sign in is also what will let the app read people's
+    Google Calendars, which the backend's `GET /api/users/me/calendars`
+    endpoint is ready for.
 - **To Do:**
-  - Find Group
-    - Suggested groups should be related to groups that have a similar schedule to yours and on your path to school (or you're on theirs)
-  - Find Ride
-    - Uses route_finder.go to find rides between you and the university
-  - Edit Profile
   - Route creation in groups
+  - A Google Maps API key for pickup order and detour times
   - Notifications

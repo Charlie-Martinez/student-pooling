@@ -29,6 +29,14 @@ export class ApiError extends Error {
   }
 }
 
+/** The server's message if it said no for a reason (like "This group is full"), otherwise `fallback`. */
+export function errorMessage(err: unknown, fallback: string) {
+  if (err instanceof ApiError && err.status < 500) {
+    return err.message;
+  }
+  return fallback;
+}
+
 type RequestOptions = {
   /** Defaults to GET. */
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE';

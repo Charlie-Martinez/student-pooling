@@ -80,6 +80,21 @@ func main() {
 	api.HandleFunc("/friends/requests/{userID}", deleteFriendRequestHandler).Methods("DELETE")
 	api.HandleFunc("/friends/requests/{userID}/accept", acceptFriendRequestHandler).Methods("POST")
 
+	// Schedules (see schedules.go)
+	api.HandleFunc("/users/me/preference-sets", getMyPreferenceSetsHandler).Methods("GET")
+	api.HandleFunc("/users/me/preference-sets", createPreferenceSetHandler).Methods("POST")
+	api.HandleFunc("/users/me/preference-sets/{setID}", updatePreferenceSetHandler).Methods("PUT")
+	api.HandleFunc("/users/me/preference-sets/{setID}", deletePreferenceSetHandler).Methods("DELETE")
+	api.HandleFunc("/groups/{groupID}/schedule", updateGroupScheduleHandler).Methods("PUT")
+
+	// Find Ride and asking to join (see find_ride.go). Same as "/users/me":
+	// "/groups/matches" has to come before "/groups/{groupID}".
+	api.HandleFunc("/groups/matches", findRideHandler).Methods("GET")
+	api.HandleFunc("/groups/{groupID}/requests", askToJoinGroupHandler).Methods("POST")
+	api.HandleFunc("/groups/{groupID}/requests", getJoinRequestsHandler).Methods("GET")
+	api.HandleFunc("/groups/{groupID}/requests/{userID}/accept", acceptJoinRequestHandler).Methods("POST")
+	api.HandleFunc("/groups/{groupID}/requests/{userID}", deleteJoinRequestHandler).Methods("DELETE")
+
 	// Groups (see groups.go)
 	api.HandleFunc("/groups", getMyGroupsHandler).Methods("GET")
 	api.HandleFunc("/groups", createGroupHandler).Methods("POST")
@@ -89,6 +104,14 @@ func main() {
 	api.HandleFunc("/groups/{groupID}/members/{userID}", removeGroupMemberHandler).Methods("DELETE")
 	api.HandleFunc("/groups/{groupID}/leave", leaveGroupHandler).Methods("POST")
 	api.HandleFunc("/groups/{groupID}/owner", transferGroupHandler).Methods("PUT")
+
+	// Group chat, pickup order and address sharing (see group_extras.go)
+	api.HandleFunc("/groups/{groupID}/messages", getGroupMessagesHandler).Methods("GET")
+	api.HandleFunc("/groups/{groupID}/messages", sendGroupMessageHandler).Methods("POST")
+	api.HandleFunc("/groups/{groupID}/route", getGroupRouteHandler).Methods("GET")
+	api.HandleFunc("/address-shares", getAddressSharesHandler).Methods("GET")
+	api.HandleFunc("/address-shares/{userID}", offerAddressShareHandler).Methods("POST")
+	api.HandleFunc("/address-shares/{userID}", stopAddressShareHandler).Methods("DELETE")
 
 	port := os.Getenv("PORT")
 	if port == "" {

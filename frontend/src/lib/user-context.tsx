@@ -1,9 +1,6 @@
 // This finds who's signed in and holds that for the whole app so only one fetch.
 //
 // Does not: define the API address or the User type - those are in api.ts.
-//
-// If a screen ever needs fresh data, like after editing a profile, then we can
-// just add a refresh() function here.
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
@@ -27,6 +24,8 @@ type UserContextValue = UserState & {
    * no, so the form can show what went wrong.
    */
   createProfile: (profile: NewProfile) => Promise<void>;
+  /** Same as createProfile, but for editing. */
+  updateProfile: (profile: NewProfile) => Promise<void>;
 };
 
 const startingState: UserState = {
@@ -78,8 +77,18 @@ export function UserProvider({ children }: { children: ReactNode }) {
     setState({ user: created, needsProfile: false, loading: false, error: '' });
   }
 
+  async function updateProfile(profile: NewProfile) {
+    // PUT replaces the whole profile, so send the calendar link back too or it
+    // gets wiped.
+    const body = { ...profile, googleCalendarSchedule: state.user?.googleCalendarSchedule ?? '' };
+    const updated = await apiRequest<User>('/users/me', { method: 'PUT', body });
+    setState({ user: updated, needsProfile: false, loading: false, error: '' });
+  }
+
   return (
-    <UserContext.Provider value={{ ...state, createProfile }}>{children}</UserContext.Provider>
+    <UserContext.Provider value={{ ...state, createProfile, updateProfile }}>
+      {children}
+    </UserContext.Provider>
   );
 }
 

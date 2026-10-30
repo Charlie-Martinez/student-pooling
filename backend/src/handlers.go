@@ -124,17 +124,17 @@ func getMyUserHandler(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, user)
 }
 
-// getUserHandler returns {userID}'s profile to anyone signed in. Note that
-// this is the full User, home address included, unlike search and friends
-// which only share a PublicUser.
+// getUserHandler returns {userID}'s profile to anyone signed in. Their home
+// address and calendar link stay hidden unless you both agreed to share
+// addresses.
 func getUserHandler(w http.ResponseWriter, r *http.Request) {
 	if db == nil {
 		writeError(w, http.StatusServiceUnavailable, "Firebase database is not configured yet. Set FIREBASE_DB_URL and a valid service account file first.")
 		return
 	}
 
-	// Must be signed in (see auth.go).
-	_, _, err := getSignedInUser(r)
+	// Must be signed in. This also tells us who's asking (see auth.go).
+	signedInID, _, err := getSignedInUser(r)
 	if err != nil {
 		writeError(w, http.StatusUnauthorized, err.Error())
 		return
@@ -157,6 +157,19 @@ func getUserHandler(w http.ResponseWriter, r *http.Request) {
 	if user.ID == "" && user.FirstName == "" && user.LastName == "" {
 		writeError(w, http.StatusNotFound, "User not found")
 		return
+	}
+
+	// Addresses stay private until both people agree
+	if userID != signedInID {
+		shared, err := sharesAddress(signedInID, userID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "Failed to load user")
+			return
+		}
+		if !shared {
+			user.HomeAddress = ""
+			user.GoogleCalendarSchedule = ""
+		}
 	}
 
 	writeJSON(w, http.StatusOK, user)
@@ -244,7 +257,7 @@ func updateUserHandler(w http.ResponseWriter, r *http.Request) {
 
 // createMessageHandler sends a message from the signed in person. Body:
 // {"receiverId": "...", "content": "..."}. The ID and time are filled in if
-// they're missing.
+// they're missing. You can only message friends and people in your groups.
 func createMessageHandler(w http.ResponseWriter, r *http.Request) {
 	if db == nil {
 		writeError(w, http.StatusServiceUnavailable, "Firebase database is not configured yet. Set FIREBASE_DB_URL and a valid service account file first.")
@@ -273,6 +286,16 @@ func createMessageHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	if message.ReceiverID == message.SenderID {
 		writeError(w, http.StatusBadRequest, "You can't message yourself")
+		return
+	}
+
+	allowed, err := canContact(message.SenderID, message.ReceiverID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Failed to send message")
+		return
+	}
+	if !allowed {
+		writeError(w, http.StatusForbidden, "You can only message friends and people in your groups")
 		return
 	}
 

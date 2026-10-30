@@ -1,19 +1,34 @@
-import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Feather, Ionicons } from '@expo/vector-icons';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { formatClock, formatDays, WEEKDAYS } from '@/components/schedule';
 import { colors } from '@/constants/colors';
+import { type PreferenceSet, type User } from '@/lib/api';
+import { apiRequest } from '@/lib/api-request';
 import { useAuth } from '@/lib/auth-context';
 import { confirmAction } from '@/lib/confirm';
 import { useUser } from '@/lib/user-context';
 
 /**
  * Not in the tab bar. Opened by tapping your initial at the top of Home.
+ * Shows your details, your campus schedules, and log out.
  */
 export default function ProfileScreen() {
   const { user, loading, error } = useUser();
+  const [editing, setEditing] = useState(false);
 
   if (loading) {
     return (
@@ -52,41 +67,55 @@ export default function ProfileScreen() {
   return (
     <SafeAreaView style={styles.page}>
       <TopBar />
-      <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.header}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarLetters}>
-              {user.firstName[0]}
-              {user.lastName[0]}
+      <KeyboardAvoidingView style={styles.page} behavior="padding">
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <View style={styles.header}>
+            <View style={styles.avatar}>
+              <Text style={styles.avatarLetters}>
+                {user.firstName[0]}
+                {user.lastName[0]}
+              </Text>
+            </View>
+            <Text style={styles.name}>
+              {user.firstName} {user.lastName}
             </Text>
+            <Text style={styles.email}>{user.email}</Text>
           </View>
-          <Text style={styles.name}>
-            {user.firstName} {user.lastName}
-          </Text>
-          <Text style={styles.email}>{user.email}</Text>
-        </View>
 
-        <View style={styles.card}>
-          <Text style={styles.label}>Home address</Text>
-          <Text style={styles.value}>{user.homeAddress}</Text>
-        </View>
+          {editing ? (
+            <EditProfile user={user} onDone={() => setEditing(false)} />
+          ) : (
+            <>
+              <View style={styles.card}>
+                <Text style={styles.label}>Home address</Text>
+                <Text style={styles.value}>{user.homeAddress}</Text>
+              </View>
 
-        <View style={styles.card}>
-          <Text style={styles.label}>Has a car</Text>
-          <Text style={styles.value}>{user.hasCar ? 'Yes' : 'No'}</Text>
-        </View>
+              <View style={styles.card}>
+                <Text style={styles.label}>Has a car</Text>
+                <Text style={styles.value}>{user.hasCar ? 'Yes' : 'No'}</Text>
+              </View>
 
-        <View style={styles.card}>
-          <Text style={styles.label}>Role</Text>
-          <Text style={styles.value}>{user.hasCar ? 'Driver' : 'Rider'}</Text>
-        </View>
+              <View style={styles.card}>
+                <Text style={styles.label}>Role</Text>
+                <Text style={styles.value}>{user.hasCar ? 'Driver' : 'Rider'}</Text>
+              </View>
 
-        <Text style={styles.footnote}>
-          Editing your profile is coming soon.
-        </Text>
+              <Pressable
+                style={({ pressed }) => [styles.outlineButton, pressed && styles.pressed]}
+                onPress={() => setEditing(true)}
+              >
+                <Feather name="edit-2" size={16} color={colors.green} />
+                <Text style={styles.outlineButtonText}>Edit profile</Text>
+              </Pressable>
+            </>
+          )}
 
-        <LogOutButton />
-      </ScrollView>
+          <CampusSchedule />
+
+          <LogOutButton />
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -102,6 +131,195 @@ function TopBar() {
         <Ionicons name="chevron-back" size={26} color={colors.green} />
       </Pressable>
       <Text style={styles.topBarTitle}>Profile</Text>
+    </View>
+  );
+}
+
+// --- Edit profile ---
+
+function EditProfile({ user, onDone }: { user: User; onDone: () => void }) {
+  const { updateProfile } = useUser();
+
+  const [firstName, setFirstName] = useState(user.firstName);
+  const [lastName, setLastName] = useState(user.lastName);
+  const [homeAddress, setHomeAddress] = useState(user.homeAddress);
+  const [hasCar, setHasCar] = useState(user.hasCar);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  async function handleSave() {
+    if (!firstName.trim() || !lastName.trim() || !homeAddress.trim()) {
+      setError('Fill in your name and home address.');
+      return;
+    }
+
+    setSaving(true);
+    setError('');
+    try {
+      await updateProfile({
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        homeAddress: homeAddress.trim(),
+        hasCar,
+      });
+      onDone();
+    } catch (err) {
+      console.log('Failed to update profile:', err);
+      setError("Couldn't save your changes. Please try again.");
+      setSaving(false);
+    }
+  }
+
+  return (
+    <View style={styles.card}>
+      <Text style={styles.label}>First name</Text>
+      <TextInput style={styles.input} value={firstName} onChangeText={setFirstName} />
+
+      <Text style={styles.label}>Last name</Text>
+      <TextInput style={styles.input} value={lastName} onChangeText={setLastName} />
+
+      <Text style={styles.label}>Home address</Text>
+      <TextInput style={styles.input} value={homeAddress} onChangeText={setHomeAddress} />
+      <Text style={styles.label}>
+        Only your group&apos;s driver and people you agree to share with can see this.
+      </Text>
+
+      <View style={styles.switchRow}>
+        <Text style={styles.value}>I have a car</Text>
+        <Switch
+          value={hasCar}
+          onValueChange={setHasCar}
+          trackColor={{ false: colors.border, true: colors.green }}
+          thumbColor={colors.white}
+        />
+      </View>
+
+      {error !== '' ? <Text style={styles.errorText}>{error}</Text> : null}
+
+      <View style={styles.buttonRow}>
+        <Pressable
+          style={({ pressed }) => [styles.cancelButton, pressed && styles.pressed]}
+          onPress={onDone}
+          disabled={saving}
+        >
+          <Text style={styles.value}>Cancel</Text>
+        </Pressable>
+        <Pressable
+          style={({ pressed }) => [styles.saveButton, (pressed || saving) && styles.pressed]}
+          onPress={handleSave}
+          disabled={saving}
+        >
+          {saving ? (
+            <ActivityIndicator color={colors.white} />
+          ) : (
+            <Text style={styles.saveText}>Save</Text>
+          )}
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+// --- Campus schedule ---
+
+function CampusSchedule() {
+  const router = useRouter();
+
+  const [sets, setSets] = useState<PreferenceSet[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const loadSets = useCallback(async () => {
+    try {
+      setSets(await apiRequest<PreferenceSet[]>('/users/me/preference-sets'));
+      setError('');
+    } catch (err) {
+      console.log('Failed to load preference sets:', err);
+      setError("Couldn't load your campus schedule.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadSets();
+    }, [loadSets])
+  );
+
+  async function deleteSet(set: PreferenceSet) {
+    const confirmed = await confirmAction({
+      title: 'Delete schedule',
+      message: `Delete your ${formatDays(set.days)} schedule?`,
+      confirmText: 'Delete',
+    });
+    if (!confirmed) {
+      return;
+    }
+
+    try {
+      await apiRequest('/users/me/preference-sets/' + set.id, { method: 'DELETE' });
+      await loadSets();
+    } catch (err) {
+      console.log('Failed to delete preference set:', err);
+      setError("Couldn't delete that schedule. Please try again.");
+    }
+  }
+
+  // Hide Add days once all 7 days are used
+  let daysUsed = 0;
+  for (const set of sets) {
+    daysUsed = daysUsed + set.days.length;
+  }
+
+  return (
+    <View style={styles.section}>
+      <Text style={styles.sectionTitle}>Campus schedule</Text>
+      {loading ? <ActivityIndicator color={colors.green} /> : null}
+      {error !== '' ? <Text style={styles.errorText}>{error}</Text> : null}
+
+      {!loading && sets.length === 0 ? (
+        <View style={styles.card}>
+          <Text style={styles.value}>No schedule yet</Text>
+          <Text style={styles.label}>
+            Add the days you go to campus and when, so Find Ride can match you with groups.
+          </Text>
+        </View>
+      ) : null}
+
+      {sets.map((set) => (
+        <View key={set.id} style={styles.card}>
+          <View style={styles.cardTop}>
+            <Text style={[styles.value, styles.grow]}>{formatDays(set.days)}</Text>
+            <Pressable
+              onPress={() => router.push({ pathname: '/schedule', params: { setId: set.id } })}
+              hitSlop={8}
+              accessibilityLabel="Edit schedule"
+            >
+              <Feather name="edit-2" size={18} color={colors.green} />
+            </Pressable>
+            <Pressable onPress={() => deleteSet(set)} hitSlop={8} accessibilityLabel="Delete schedule">
+              <Feather name="trash-2" size={18} color={colors.red} />
+            </Pressable>
+          </View>
+          <Text style={styles.label}>
+            Arrive by {formatClock(set.arriveBy)} at {set.arrivalDecks.join(', ')}
+          </Text>
+          <Text style={styles.label}>
+            Leave at {formatClock(set.leaveAt)} from {set.departureDecks.join(', ')}
+          </Text>
+        </View>
+      ))}
+
+      {!loading && daysUsed < WEEKDAYS.length ? (
+        <Pressable
+          style={({ pressed }) => [styles.outlineButton, pressed && styles.pressed]}
+          onPress={() => router.push('/schedule')}
+        >
+          <Feather name="plus" size={18} color={colors.green} />
+          <Text style={styles.outlineButtonText}>Add days</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -184,15 +402,62 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 4,
   },
+  cardTop: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  grow: { flex: 1 },
   label: { fontSize: 12, color: colors.textLight },
   value: { fontSize: 15, fontWeight: 'bold', color: colors.text },
 
-  footnote: {
-    fontSize: 12,
-    color: colors.textLight,
-    textAlign: 'center',
-    paddingTop: 8,
+  section: { gap: 8, paddingTop: 8 },
+  sectionTitle: { fontSize: 13, fontWeight: 'bold', color: colors.textLight },
+  errorText: { fontSize: 13, color: colors.red },
+
+  outlineButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: colors.white,
+    borderColor: colors.green,
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 14,
   },
+  outlineButtonText: { fontSize: 15, fontWeight: 'bold', color: colors.green },
+  pressed: { opacity: 0.6 },
+
+  input: {
+    backgroundColor: colors.greenTint,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 12,
+    fontSize: 15,
+    color: colors.text,
+    marginBottom: 6,
+  },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 6,
+  },
+  buttonRow: { flexDirection: 'row', gap: 10, marginTop: 12 },
+  cancelButton: {
+    flex: 1,
+    alignItems: 'center',
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 14,
+  },
+  saveButton: {
+    flex: 1,
+    alignItems: 'center',
+    backgroundColor: colors.green,
+    borderRadius: 10,
+    padding: 14,
+  },
+  saveText: { fontSize: 15, fontWeight: 'bold', color: colors.white },
 
   logOutSection: { paddingTop: 12, gap: 8 },
   logOutButton: {

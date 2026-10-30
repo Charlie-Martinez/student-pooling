@@ -10,6 +10,7 @@ All optional since each falls back to a default anyways.
 | `FIREBASE_DB_URL`               | the project's RTDB URL                                                                    |
 | `PORT`                          | `8080`                                                                                    |
 | `REQUIRE_LOGIN`                 | off, which means dev mode (see [Testing without logging in](#testing-without-logging-in)) |
+| `GOOGLE_MAPS_API_KEY`           | not set, so pickup order and detour times are off (see [Google Maps](#google-maps))       |
 
 You usually don't set these by hand. From the project root, `make start-test`
 runs the server in dev mode and `make start-prod` runs it with
@@ -114,10 +115,10 @@ See [How login works](#how-login-works) above.
 | PUT    | `/users/me`                     | Replace your own profile                                        |
 | GET    | `/users/me/calendars`           | Your Google calendars and their events (see [below](#google-calendar)) |
 | GET    | `/users/search?q=`              | Find people by name or email (see [Friends](#friends))          |
-| GET    | `/users/{userID}`               | Get one user                                                    |
+| GET    | `/users/{userID}`               | Get one user (address only if you both agreed to share)         |
 | POST   | `/users`                        | Create your profile                                             |
 | GET    | `/messages`                     | Your conversations: who each is with and the newest message, newest first |
-| POST   | `/messages`                     | Send a message (not to yourself)                                |
+| POST   | `/messages`                     | Send a message to a friend or someone in your groups            |
 | GET    | `/messages/{userA}/{userB}`     | Conversation between two users (you have to be one of them)     |
 | GET    | `/friends`                      | Your friends, requests sent to you, and requests you sent       |
 | DELETE | `/friends/{userID}`             | Remove a friend (from both of your lists)                       |
@@ -132,6 +133,22 @@ See [How login works](#how-login-works) above.
 | DELETE | `/groups/{groupID}/members/{userID}` | Remove someone from your group                             |
 | POST   | `/groups/{groupID}/leave`       | Leave a group (not if you own it)                               |
 | PUT    | `/groups/{groupID}/owner`       | Make another member the owner: `{"userId": "..."}`              |
+| PUT    | `/groups/{groupID}/schedule`    | Set your group's schedule                                       |
+| GET    | `/groups/{groupID}/route`       | Pickup order (needs a Google Maps key)                          |
+| POST   | `/groups/{groupID}/requests`    | Ask to join a group from Find Ride                              |
+| GET    | `/groups/{groupID}/requests`    | Who has asked to join your group                                |
+| POST   | `/groups/{groupID}/requests/{userID}/accept` | Let them in                                        |
+| DELETE | `/groups/{groupID}/requests/{userID}` | Say no to their request, or cancel your own               |
+| GET    | `/groups/{groupID}/messages`    | A group's chat, oldest first                                    |
+| POST   | `/groups/{groupID}/messages`    | Send to a group's chat: `{"content": "..."}`                    |
+| GET    | `/groups/matches?leeway=`       | Find Ride: groups that fit your schedule                        |
+| GET    | `/users/me/preference-sets`     | Your campus schedules (see [below](#schedules-and-find-ride))   |
+| POST   | `/users/me/preference-sets`     | Add one                                                         |
+| PUT    | `/users/me/preference-sets/{setID}` | Change one                                                  |
+| DELETE | `/users/me/preference-sets/{setID}` | Delete one                                                  |
+| GET    | `/address-shares`               | Who you share addresses with (see [below](#group-chat-and-address-sharing)) |
+| POST   | `/address-shares/{userID}`      | Offer to share addresses, or say yes to their offer             |
+| DELETE | `/address-shares/{userID}`      | Say no, take back your offer, or stop sharing                   |
 
 A user generally looks like:
 
@@ -164,6 +181,7 @@ on each other's lists. The code is in `src/friends.go`.
 - Sending a request to someone who already sent you one makes you friends
   straight away.
 - Removing a friend doesn't take them out of any groups.
+- You can only message friends and people in your groups.
 
 The friend endpoints answer with your new status, like `{"friendStatus": "friends"}`.
 
@@ -208,7 +226,81 @@ driver, until they give it to someone else), and its members. The code is in
 
 Groups are saved at `groups/{groupID}`, and `userGroups/{userID}/{groupID}`
 lists the groups each person is in. Removing someone or deleting a group
-updates both in one write.
+updates both in one write. Deleting a group also deletes its chat and any
+requests to join it.
+
+### Schedules and Find Ride
+
+The code is in `src/schedules.go` and `src/find_ride.go`.
+
+A campus preference set (Luke's idea) is when someone needs to get to campus
+and leave on some days, and which decks work for them:
+
+```json
+{
+  "id": "1b2c...",
+  "days": ["mon", "wed", "fri"],
+  "arriveBy": "08:00",
+  "arrivalDecks": ["Union Deck", "Snyder Deck"],
+  "leaveAt": "15:30",
+  "departureDecks": ["Union Deck"]
+}
+```
+
+- A day can only be in one of your sets.
+- Decks have to be from `parkingDecks` in `src/schedules.go`. The app has the
+  same list in `frontend/src/components/schedule.tsx`.
+- They're saved at `preferenceSets/{userID}/{setID}`, not inside the profile,
+  because `PUT /users/me` replaces the whole profile.
+
+A group's schedule is the same idea, but with one deck each way, plus
+`maxMembers` (2 to 6, counting the driver) and `listed` (whether it's on Find
+Ride). Only the owner can set it.
+
+Find Ride (`GET /groups/matches`) shows groups that fit your schedule. A day
+fits when both times are within `leeway` minutes of yours (30 by default).
+Groups you asked to join always show first so you can cancel. Members stay
+hidden until the owner lets you in.
+
+Requests to join are saved like friend requests, at
+`groupJoinRequests/{groupID}/{userID}` and `userJoinRequests/{userID}/{groupID}`.
+
+### Group chat and address sharing
+
+The code is in `src/group_extras.go`. Group chat is saved at
+`groupMessages/{groupID}/{messageID}`.
+
+Home addresses stay hidden until both people agree (proposal item D). One
+person offers with `POST /address-shares/{userID}`, the other does the same to
+say yes, and then they can see each other's address. `DELETE` stops it. You
+can only share with friends and people in your groups.
+
+A group's driver (the owner) can always see their riders' addresses, since
+they need them for pickups. Joining the group counts as agreeing.
+`GET /address-shares` looks like:
+
+```json
+{ "test_user_002": { "status": "rider", "homeAddress": "1000 N Tryon St" }, "test_user_004": { "status": "incoming" } }
+```
+
+### Google Maps
+
+`src/route_finder.go` uses Google Maps for two things, and both need a
+key in `GOOGLE_MAPS_API_KEY`:
+
+- Pickup order (`GET /groups/{groupID}/route`): the quickest order for the
+  driver to pick everyone up. Without a key the app says it isn't set up yet.
+- Detour times on Find Ride: about how far out of the way the driver goes to
+  get you. They're rounded up to the next 10 minutes so nobody can figure out
+  where the driver lives.
+
+The key needs the Directions API and Distance Matrix API turned on in Google
+Cloud. Set it before starting the server:
+
+```powershell
+$env:GOOGLE_MAPS_API_KEY="your key"
+go run ./src
+```
 
 ### Google Calendar
 

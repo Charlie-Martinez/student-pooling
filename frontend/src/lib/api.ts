@@ -31,7 +31,9 @@ function getApiUrl() {
 /** Where the Go API is, ending in `/api`. See getApiUrl for how it's worked out. */
 export const API_URL = getApiUrl();
 
-/** Someone's full profile, from `GET /users/me`. Only you see your own home address. */
+/**
+ * Someone's full profile, from `GET /users/me`.
+ */
 export type User = {
   id: string;
   firstName: string;
@@ -40,6 +42,8 @@ export type User = {
   email: string;
   homeAddress: string;
   hasCar: boolean;
+  /** An optional link to their calendar. Sent back unchanged when editing the profile. */
+  googleCalendarSchedule?: string;
 };
 
 /**
@@ -54,6 +58,7 @@ export type PublicUser = {
   firstName: string;
   lastName: string;
   email: string;
+  hasCar: boolean;
 };
 
 /**
@@ -90,7 +95,84 @@ export type Group = {
   createdAt: string;
   /** Everyone in the group, including the owner, sorted by name. */
   members: PublicUser[];
+  /** When the group rides. Missing until the owner sets it. */
+  schedule?: GroupSchedule;
 };
+
+/** A day of the week, the way the API saves it. */
+export type Weekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+
+/** One of your campus schedules, from `GET /users/me/preference-sets`. Times look like "08:30". */
+export type PreferenceSet = {
+  id: string;
+  days: Weekday[];
+  arriveBy: string;
+  arrivalDecks: string[];
+  leaveAt: string;
+  departureDecks: string[];
+};
+
+/** When a group rides, set by the owner (the driver). */
+export type GroupSchedule = {
+  days: Weekday[];
+  arriveBy: string;
+  arrivalDeck: string;
+  leaveAt: string;
+  departureDeck: string;
+  /** Driver included. */
+  maxMembers: number;
+  /** Shows up on Find Ride. */
+  listed: boolean;
+};
+
+/** One group on Find Ride. You only see how many members there are, not who. */
+export type GroupMatch = {
+  id: string;
+  name: string;
+  schedule: GroupSchedule;
+  memberCount: number;
+  /** The owner has a car. */
+  hasDriver: boolean;
+  /** The days the group's times fit yours. */
+  matchingDays: Weekday[];
+  /** The group's decks are ones you picked, on every matching day. */
+  decksMatch: boolean;
+  /** How far off your times are on matching days, added up. */
+  minutesOff: number;
+  /** You asked to join and are waiting on the owner. */
+  requested: boolean;
+  /** Only there with a Google Maps key. */
+  detourMinutes?: number;
+};
+
+/** What Find Ride gets from `GET /groups/matches`. */
+export type FindRideResult = {
+  /** `false` if you haven't added a campus schedule yet. */
+  hasSchedule: boolean;
+  matches: GroupMatch[];
+};
+
+/** A group's pickup order, from `GET /groups/{groupId}/route`. Only first names, never addresses. */
+export type RoutePlan = {
+  stops: { userId: string; firstName: string }[];
+  /** How long the whole drive to campus takes. */
+  minutes: number;
+};
+
+/** One group chat message, from `GET /groups/{groupId}/messages`. */
+export type GroupMessage = {
+  id: string;
+  senderId: string;
+  content: string;
+  /** ISO time string. */
+  sentAt: string;
+};
+
+/** `requested` means you offered, `incoming` means they did, and `rider` means they ride in a group you drive. */
+export type AddressStatus = 'none' | 'shared' | 'requested' | 'incoming' | 'rider';
+
+/** Who you share addresses with, by user ID, from `GET /address-shares`. */
+export type AddressShares = Record<string, { status: AddressStatus; homeAddress?: string }>;
 
 /** One chat message. */
 export type Message = {

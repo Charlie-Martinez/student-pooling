@@ -50,6 +50,9 @@ function UserTabs() {
         },
       }}
     >
+      {/* Since the Expo 58 update, the icon color's type also allows numbers,
+          which Ionicons won't take. It's always one of our colors from
+          tabBarActiveTintColor, so "as string" is safe. */}
       <Tabs.Screen
         name="index"
         options={{
@@ -58,7 +61,7 @@ function UserTabs() {
             <Ionicons
               name={focused ? 'home' : 'home-outline'}
               size={22}
-              color={color}
+              color={color as string}
             />
           ),
         }}
@@ -72,7 +75,7 @@ function UserTabs() {
             <Ionicons
               name={focused ? 'search' : 'search-outline'}
               size={22}
-              color={color}
+              color={color as string}
             />
           ),
         }}
@@ -86,7 +89,7 @@ function UserTabs() {
             <Ionicons
               name={focused ? 'car' : 'car-outline'}
               size={22}
-              color={color}
+              color={color as string}
             />
           ),
         }}
@@ -100,7 +103,7 @@ function UserTabs() {
             <Ionicons
               name={focused ? 'chatbubble' : 'chatbubble-outline'}
               size={22}
-              color={color}
+              color={color as string}
             />
           ),
         }}
@@ -114,19 +117,21 @@ function UserTabs() {
             <Ionicons
               name={focused ? 'people' : 'people-outline'}
               size={22}
-              color={color}
+              color={color as string}
             />
           ),
         }}
       />
 
       {/* Not in the tab bar. You get here by tapping your initial at the top
-          of Home. It stays a tab so it can read useUser() like the others. */}
+          of Home. It stays a tab so it can read useUser() like the others.
+          display: 'none' hides its spot in the tab bar. Don't use href: null,
+          since after the Expo 58 update that sends you back to Home. */}
       <Tabs.Screen
         name="profile"
         options={{
           title: 'Profile',
-          href: null,
+          tabBarItemStyle: { display: 'none' },
         }}
       />
     </Tabs>

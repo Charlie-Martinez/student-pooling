@@ -1,6 +1,7 @@
 // Seed_users fills the test Firebase project with users you can log in as,
-// plus messages, friends, friend requests and groups between them. Safe to
-// run again: it resets what's already there instead of making copies.
+// plus messages, friends, groups, schedules and the rest, so every screen has
+// something to show. Safe to run again: it resets what's already there
+// instead of making copies.
 //
 // From the project root run:
 //
@@ -204,6 +205,8 @@ var testFriendships = [][2]string{
 	{"test_user_001", "test_user_003"}, // Alice and Charlie
 	{"test_user_001", "test_user_004"}, // Alice and Diana
 	{"test_user_003", "test_user_005"}, // Charlie and Evan
+	{"test_user_004", "test_user_008"}, // Diana and Hannah, so they can keep messaging
+	{"test_user_011", "test_user_012"}, // Kevin and Laura
 }
 
 // testFriendRequests are requests that haven't been answered yet, as
@@ -221,6 +224,18 @@ type Group struct {
 	OwnerID   string          `json:"ownerId"`
 	CreatedAt time.Time       `json:"createdAt"`
 	MemberIDs map[string]bool `json:"memberIds"`
+	Schedule  *GroupSchedule  `json:"schedule,omitempty"`
+}
+
+// GroupSchedule matches the GroupSchedule type in backend/src/schedules.go.
+type GroupSchedule struct {
+	Days          []string `json:"days"`
+	ArriveBy      string   `json:"arriveBy"`
+	ArrivalDeck   string   `json:"arrivalDeck"`
+	LeaveAt       string   `json:"leaveAt"`
+	DepartureDeck string   `json:"departureDeck"`
+	MaxMembers    int      `json:"maxMembers"`
+	Listed        bool     `json:"listed"`
 }
 
 // testGroup is a group before it gets a real time, like testMessage.
@@ -230,13 +245,113 @@ type testGroup struct {
 	ownerID   string
 	memberIDs []string // includes the owner
 	ago       time.Duration
+	schedule  *GroupSchedule
 }
 
 // testGroups are the groups to seed. Every member besides the owner is one of
 // the owner's friends, which the backend requires when adding people.
 var testGroups = []testGroup{
-	{"seed_group_001", "Monday Morning Commute", "test_user_001", []string{"test_user_001", "test_user_002"}, 48 * time.Hour},
-	{"seed_group_002", "Uptown Crew", "test_user_004", []string{"test_user_004", "test_user_001"}, 72 * time.Hour},
+	{"seed_group_001", "Monday Morning Commute", "test_user_001", []string{"test_user_001", "test_user_002"}, 48 * time.Hour,
+		&GroupSchedule{[]string{"mon", "wed"}, "08:30", "Union Deck", "15:00", "Union Deck", 4, true}},
+	{"seed_group_002", "Uptown Crew", "test_user_004", []string{"test_user_004", "test_user_001"}, 72 * time.Hour,
+		&GroupSchedule{[]string{"tue", "thu"}, "09:30", "Cone Deck 1", "17:00", "Cone Deck 1", 4, true}},
+	{"seed_group_003", "Early Birds", "test_user_007", []string{"test_user_007"}, 96 * time.Hour,
+		&GroupSchedule{[]string{"mon", "wed", "fri"}, "07:45", "East Deck 1", "13:00", "East Deck 1", 4, true}},
+	{"seed_group_004", "North Side Riders", "test_user_011", []string{"test_user_011", "test_user_012"}, 120 * time.Hour,
+		&GroupSchedule{[]string{"tue", "thu"}, "10:00", "North Deck", "16:30", "North Deck", 3, true}},
+}
+
+// PreferenceSet matches the PreferenceSet type in backend/src/schedules.go.
+type PreferenceSet struct {
+	ID             string   `json:"id"`
+	Days           []string `json:"days"`
+	ArriveBy       string   `json:"arriveBy"`
+	ArrivalDecks   []string `json:"arrivalDecks"`
+	LeaveAt        string   `json:"leaveAt"`
+	DepartureDecks []string `json:"departureDecks"`
+}
+
+// testPreferenceSets are everyone's campus schedules. Charlie doesn't get one,
+// so he acts like a brand new user.
+var testPreferenceSets = map[string][]PreferenceSet{
+	"test_user_001": { // Alice
+		{"seed_set_001", []string{"mon", "wed"}, "08:30", []string{"Union Deck"}, "15:00", []string{"Union Deck"}},
+		{"seed_set_002", []string{"tue", "thu"}, "09:30", []string{"Cone Deck 1"}, "17:00", []string{"Cone Deck 1"}},
+	},
+	"test_user_002": { // Bob
+		{"seed_set_003", []string{"mon", "wed"}, "08:30", []string{"Union Deck"}, "15:00", []string{"Union Deck"}},
+		{"seed_set_004", []string{"tue", "thu"}, "09:30", []string{"Cone Deck 1", "Union Deck"}, "17:00", []string{"Cone Deck 1"}},
+	},
+	"test_user_004": { // Diana
+		{"seed_set_005", []string{"tue", "thu"}, "09:30", []string{"Cone Deck 1"}, "17:00", []string{"Cone Deck 1"}},
+	},
+	"test_user_005": { // Evan
+		{"seed_set_006", []string{"tue", "thu"}, "10:00", []string{"North Deck"}, "16:30", []string{"North Deck"}},
+	},
+	"test_user_007": { // George
+		{"seed_set_007", []string{"mon", "wed", "fri"}, "07:45", []string{"East Deck 1"}, "13:00", []string{"East Deck 1"}},
+	},
+	"test_user_008": { // Hannah
+		{"seed_set_008", []string{"mon", "wed"}, "08:15", []string{"Union Deck"}, "15:00", []string{"Union Deck"}},
+	},
+	"test_user_010": { // Julia
+		{"seed_set_009", []string{"mon", "wed", "fri"}, "08:00", []string{"East Deck 1"}, "13:30", []string{"East Deck 1"}},
+	},
+	"test_user_011": { // Kevin
+		{"seed_set_010", []string{"tue", "thu"}, "10:00", []string{"North Deck"}, "16:30", []string{"North Deck"}},
+	},
+	"test_user_012": { // Laura
+		{"seed_set_011", []string{"tue", "thu"}, "10:00", []string{"North Deck"}, "16:30", []string{"North Deck"}},
+	},
+	"test_user_006": { // Fiona
+		{"seed_set_012", []string{"mon", "wed", "fri"}, "09:00", []string{"Union Deck"}, "15:00", []string{"Union Deck"}},
+	},
+	"test_user_009": { // Isaac
+		{"seed_set_013", []string{"tue", "thu"}, "10:00", []string{"North Deck", "Central Deck"}, "16:30", []string{"North Deck"}},
+	},
+	"test_user_013": { // Michael
+		{"seed_set_014", []string{"mon", "wed", "fri"}, "07:45", []string{"East Deck 1"}, "13:00", []string{"East Deck 1"}},
+	},
+}
+
+// testJoinRequests are {userID, groupID}.
+var testJoinRequests = [][2]string{
+	{"test_user_008", "seed_group_001"}, // Hannah asked to join Alice's Monday Morning Commute
+	{"test_user_005", "seed_group_004"}, // Evan asked to join Kevin's North Side Riders
+}
+
+// testAddressShares are pairs who share addresses.
+var testAddressShares = [][2]string{
+	{"test_user_001", "test_user_002"}, // Alice and Bob
+}
+
+// testAddressOffers are {from, to}.
+var testAddressOffers = [][2]string{
+	{"test_user_004", "test_user_001"}, // Diana offered to Alice
+}
+
+// GroupMessage matches the GroupMessage type in backend/src/group_extras.go.
+type GroupMessage struct {
+	ID       string    `json:"id"`
+	SenderID string    `json:"senderId"`
+	Content  string    `json:"content"`
+	SentAt   time.Time `json:"sentAt"`
+}
+
+// testGroupMessage is like testMessage, but for group chats.
+type testGroupMessage struct {
+	id       string
+	groupID  string
+	senderID string
+	content  string
+	ago      time.Duration
+}
+
+// testGroupMessages are the group chat messages to seed.
+var testGroupMessages = []testGroupMessage{
+	{"seed_gmsg_001", "seed_group_001", "test_user_001", "Morning! I'll pull up around 8:05 on Monday.", 20 * time.Hour},
+	{"seed_gmsg_002", "seed_group_001", "test_user_002", "Perfect, I'll be outside.", 19 * time.Hour},
+	{"seed_gmsg_003", "seed_group_002", "test_user_004", "Heads up, I'm running 10 minutes late tomorrow.", 2 * time.Hour},
 }
 
 // main runs the seeding and stops with the error if any of it fails.
@@ -368,9 +483,9 @@ func seedMessages(ctx context.Context, dbClient *db.Client) error {
 	return nil
 }
 
-// seedFriendsAndGroups resets friends, friend requests and groups between the
-// test users to exactly what's listed above, so whatever people did while
-// testing gets undone. Links to anyone who isn't a test user are left alone.
+// seedFriendsAndGroups resets everything between the test users to what's
+// listed above, so whatever people did while testing gets undone. Links to
+// anyone who isn't a test user are left alone.
 // It's all one update, so it either all saves or none of it does.
 func seedFriendsAndGroups(ctx context.Context, dbClient *db.Client) error {
 	now := time.Now().UTC()
@@ -385,10 +500,17 @@ func seedFriendsAndGroups(ctx context.Context, dbClient *db.Client) error {
 			changes["friends/"+a.ID+"/"+b.ID] = nil
 			changes["friendRequests/"+a.ID+"/"+b.ID] = nil
 			changes["sentFriendRequests/"+a.ID+"/"+b.ID] = nil
+			changes["addressShares/"+a.ID+"/"+b.ID] = nil
+			changes["addressShareRequests/"+a.ID+"/"+b.ID] = nil
+			changes["sentAddressShareRequests/"+a.ID+"/"+b.ID] = nil
 		}
 		for _, g := range testGroups {
 			changes["userGroups/"+a.ID+"/"+g.id] = nil
+			changes["userJoinRequests/"+a.ID+"/"+g.id] = nil
+			changes["groupJoinRequests/"+g.id+"/"+a.ID] = nil
 		}
+		// Their schedules get added back below.
+		changes["preferenceSets/"+a.ID] = nil
 	}
 
 	// Then add back what's listed. These replace the nils above.
@@ -408,12 +530,45 @@ func seedFriendsAndGroups(ctx context.Context, dbClient *db.Client) error {
 			OwnerID:   g.ownerID,
 			CreatedAt: now.Add(-g.ago),
 			MemberIDs: make(map[string]bool),
+			Schedule:  g.schedule,
 		}
 		for _, memberID := range g.memberIDs {
 			group.MemberIDs[memberID] = true
 			changes["userGroups/"+memberID+"/"+g.id] = true
 		}
 		changes["groups/"+g.id] = group
+	}
+
+	for userID, sets := range testPreferenceSets {
+		saved := make(map[string]PreferenceSet)
+		for _, set := range sets {
+			saved[set.ID] = set
+		}
+		changes["preferenceSets/"+userID] = saved
+	}
+
+	for _, request := range testJoinRequests {
+		userID, groupID := request[0], request[1]
+		changes["groupJoinRequests/"+groupID+"/"+userID] = true
+		changes["userJoinRequests/"+userID+"/"+groupID] = true
+	}
+	for _, m := range testGroupMessages {
+		changes["groupMessages/"+m.groupID+"/"+m.id] = GroupMessage{
+			ID:       m.id,
+			SenderID: m.senderID,
+			Content:  m.content,
+			SentAt:   now.Add(-m.ago),
+		}
+	}
+
+	for _, pair := range testAddressShares {
+		changes["addressShares/"+pair[0]+"/"+pair[1]] = true
+		changes["addressShares/"+pair[1]+"/"+pair[0]] = true
+	}
+	for _, offer := range testAddressOffers {
+		from, to := offer[0], offer[1]
+		changes["addressShareRequests/"+to+"/"+from] = true
+		changes["sentAddressShareRequests/"+from+"/"+to] = true
 	}
 
 	if err := dbClient.NewRef("/").Update(ctx, changes); err != nil {

@@ -14,8 +14,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { colors } from '@/constants/colors';
-import { type Message } from '@/lib/api';
-import { apiRequest } from '@/lib/api-request';
+import { type Group, type GroupMessage } from '@/lib/api';
+import { apiRequest, errorMessage } from '@/lib/api-request';
 import { auth } from '@/lib/firebase';
 import { formatMessageTime } from '@/lib/time';
 
@@ -26,15 +26,31 @@ const POLL_INTERVAL_MS = 5000;
 /**
  * One conversation, opened from the Messages tab with the other person's ID
  * and name (see app/(tabs)/messages.tsx).
+ *
+ * Group chats use this too: pass the group's ID as `userId` and `group: 'true'`.
  */
 export default function ChatScreen() {
   const router = useRouter();
-  const { userId, name } = useLocalSearchParams<{ userId: string; name?: string }>();
+  const { userId, name, group } = useLocalSearchParams<{
+    userId: string;
+    name?: string;
+    group?: string;
+  }>();
+  const isGroup = group === 'true';
 
   // With real logins the Firebase account ID is the same as our user ID.
   const myId = auth.currentUser?.uid ?? '';
 
-  const [messages, setMessages] = useState<Message[]>([]);
+  let messagesPath = '/messages/' + myId + '/' + userId;
+  let sendPath = '/messages';
+  if (isGroup) {
+    messagesPath = '/groups/' + userId + '/messages';
+    sendPath = '/groups/' + userId + '/messages';
+  }
+
+  const [names, setNames] = useState<Record<string, string>>({});
+  // Works for both kinds of messages
+  const [messages, setMessages] = useState<GroupMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [draft, setDraft] = useState('');
@@ -43,8 +59,7 @@ export default function ChatScreen() {
 
   const loadMessages = useCallback(async () => {
     try {
-      const data = await apiRequest<Message[]>(`/messages/${myId}/${userId}`);
-      setMessages(data);
+      setMessages(await apiRequest<GroupMessage[]>(messagesPath));
       setLoadError('');
     } catch (err) {
       console.log('Failed to load messages:', err);
@@ -52,16 +67,28 @@ export default function ChatScreen() {
     } finally {
       setLoading(false);
     }
-  }, [myId, userId]);
+  }, [messagesPath]);
 
   // Load right away, then keep checking while this screen is open. Stops when
   // you leave the screen.
   useFocusEffect(
     useCallback(() => {
+      if (isGroup) {
+        apiRequest<Group>('/groups/' + userId)
+          .then((loaded) => {
+            const byId: Record<string, string> = {};
+            for (const member of loaded.members) {
+              byId[member.id] = member.firstName;
+            }
+            setNames(byId);
+          })
+          .catch((err) => console.log('Failed to load group for chat:', err));
+      }
+
       loadMessages();
       const timer = setInterval(loadMessages, POLL_INTERVAL_MS);
       return () => clearInterval(timer);
-    }, [loadMessages])
+    }, [isGroup, userId, loadMessages])
   );
 
   async function handleSend() {
@@ -70,18 +97,20 @@ export default function ChatScreen() {
       return;
     }
 
+    let body: object = { receiverId: userId, content };
+    if (isGroup) {
+      body = { content };
+    }
+
     setSending(true);
     setSendError('');
     try {
-      const sent = await apiRequest<Message>('/messages', {
-        method: 'POST',
-        body: { receiverId: userId, content },
-      });
+      const sent = await apiRequest<GroupMessage>(sendPath, { method: 'POST', body });
       setMessages((current) => [...current, sent]);
       setDraft('');
     } catch (err) {
       console.log('Failed to send message:', err);
-      setSendError("Couldn't send. Please try again.");
+      setSendError(errorMessage(err, "Couldn't send. Please try again."));
     } finally {
       setSending(false);
     }
@@ -113,13 +142,14 @@ export default function ChatScreen() {
             data={[...messages].reverse()}
             keyExtractor={(message) => message.id}
             contentContainerStyle={styles.list}
-            ListEmptyComponent={
-              <Text style={styles.emptyText}>No messages yet. Say hi!</Text>
-            }
+            ListEmptyComponent={<Text style={styles.emptyText}>No messages yet. Say hi!</Text>}
             renderItem={({ item }) => {
               const mine = item.senderId === myId;
               return (
                 <View style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleTheirs]}>
+                  {isGroup && !mine ? (
+                    <Text style={styles.sender}>{names[item.senderId] ?? 'Former member'}</Text>
+                  ) : null}
                   <Text style={mine ? styles.bubbleTextMine : styles.bubbleTextTheirs}>
                     {item.content}
                   </Text>
@@ -195,6 +225,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderBottomLeftRadius: 4,
   },
+  sender: { fontSize: 12, fontWeight: 'bold', color: colors.gold },
   bubbleTextMine: { fontSize: 15, color: colors.white },
   bubbleTextTheirs: { fontSize: 15, color: colors.text },
   bubbleTimeMine: { fontSize: 11, color: colors.greenTint, alignSelf: 'flex-end' },

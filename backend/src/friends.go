@@ -38,6 +38,7 @@ type PublicUser struct {
 	FirstName string `json:"firstName"`
 	LastName  string `json:"lastName"`
 	Email     string `json:"email"`
+	HasCar    bool   `json:"hasCar"`
 }
 
 // SearchResult is one person from searchUsersHandler, with where the signed in
@@ -360,6 +361,38 @@ func areFriends(a, b string) (bool, error) {
 	return isFriend, nil
 }
 
+// canContact keeps strangers from messaging people. You have to be friends or
+// in a group together.
+func canContact(a, b string) (bool, error) {
+	isFriend, err := areFriends(a, b)
+	if err != nil {
+		return false, err
+	}
+	if isFriend {
+		return true, nil
+	}
+	return shareGroup(a, b)
+}
+
+// shareGroup says if a and b are in at least one group together.
+func shareGroup(a, b string) (bool, error) {
+	groupsA, err := loadIDSet("userGroups/" + a)
+	if err != nil {
+		return false, err
+	}
+	groupsB, err := loadIDSet("userGroups/" + b)
+	if err != nil {
+		return false, err
+	}
+
+	for groupID := range groupsA {
+		if groupsB[groupID] {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 // loadIDSet reads a list of IDs saved as {id: true}. Missing means empty.
 func loadIDSet(path string) (map[string]bool, error) {
 	var ids map[string]bool
@@ -409,6 +442,7 @@ func toPublicUser(id string, user User) PublicUser {
 		FirstName: user.FirstName,
 		LastName:  user.LastName,
 		Email:     user.Email,
+		HasCar:    user.HasCar,
 	}
 }
 
