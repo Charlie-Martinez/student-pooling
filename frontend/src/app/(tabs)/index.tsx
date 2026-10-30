@@ -4,13 +4,15 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GroupCard } from '@/components/group-card';
+import { clockToMinutes, formatClock, WEEKDAYS } from '@/components/schedule';
 import { colors } from '@/constants/colors';
+import { type Group } from '@/lib/api';
 import { useGroups } from '@/lib/use-groups';
 import { useUser } from '@/lib/user-context';
 
 /**
- * The first tab: a greeting, buttons to find or start a group, and your
- * groups. Tapping your initial at the top opens your profile.
+ * The first tab: a greeting, your next ride, buttons to find or start a
+ * group, and your groups. Tapping your initial at the top opens your profile.
  */
 export default function HomeScreen() {
   const { user, loading, error } = useUser();
@@ -61,14 +63,7 @@ export default function HomeScreen() {
           </Pressable>
         </View>
 
-        {/* The hero card which is empty for now until groups exist in the backend. */}
-        <View style={styles.greenCard}>
-          <Text style={styles.overline}>YOUR NEXT RIDE</Text>
-          <Text style={styles.greenCardTitle}>Nothing yet</Text>
-          <Text style={styles.greenCardSub}>
-            Join a carpool group and your next ride shows up here.
-          </Text>
-        </View>
+        <NextRideCard />
 
         <View style={styles.actionRow}>
           <Link href="/find-ride" asChild>
@@ -96,6 +91,65 @@ export default function HomeScreen() {
       </ScrollView>
     </SafeAreaView>
   );
+}
+
+function NextRideCard() {
+  const { groups } = useGroups();
+  const ride = findNextRide(groups);
+
+  let title = 'Nothing yet';
+  let subtitle = 'Join a carpool group and your next ride shows up here.';
+  if (ride !== null) {
+    title = ride.day + ' · ' + formatClock(ride.time);
+    subtitle = (ride.toCampus ? 'To campus' : 'Home') + ' with ' + ride.group.name;
+  }
+
+  return (
+    <View style={styles.greenCard}>
+      <Text style={styles.overline}>YOUR NEXT RIDE</Text>
+      <Text style={styles.greenCardTitle}>{title}</Text>
+      <Text style={styles.greenCardSub}>{subtitle}</Text>
+    </View>
+  );
+}
+
+// Checks today first, then each day after, up to a week out.
+function findNextRide(groups: Group[]) {
+  const now = new Date();
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+
+  for (let daysAhead = 0; daysAhead <= 7; daysAhead++) {
+    // getDay() starts on Sunday, but WEEKDAYS starts on Monday
+    const weekday = WEEKDAYS[(now.getDay() + 6 + daysAhead) % 7];
+    let day = weekday.short;
+    if (daysAhead === 0) {
+      day = 'Today';
+    } else if (daysAhead === 1) {
+      day = 'Tomorrow';
+    }
+
+    let next: { group: Group; time: string; toCampus: boolean; day: string } | null = null;
+    for (const group of groups) {
+      const schedule = group.schedule;
+      if (!schedule || !schedule.days.includes(weekday.code)) {
+        continue;
+      }
+      for (const time of [schedule.arriveBy, schedule.leaveAt]) {
+        // Already happened
+        if (daysAhead === 0 && clockToMinutes(time) <= nowMinutes) {
+          continue;
+        }
+        if (next === null || clockToMinutes(time) < clockToMinutes(next.time)) {
+          next = { group, time, toCampus: time === schedule.arriveBy, day };
+        }
+      }
+    }
+
+    if (next !== null) {
+      return next;
+    }
+  }
+  return null;
 }
 
 // The groups you're in. Reloads whenever Home comes into view, so a group
