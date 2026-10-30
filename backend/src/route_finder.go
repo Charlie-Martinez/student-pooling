@@ -44,6 +44,19 @@ type FastestRouteResult struct {
 	Locations []string
 	// Duration is the whole drive, start to end, with every stop.
 	Duration time.Duration
+	// Path is the road to drive, start to end, for drawing on a map. Empty
+	// if Google didn't send one.
+	Path []LatLng
+	// Points are where Google put start, then each of Locations in order,
+	// then end. Empty if Google didn't send them all.
+	Points []LatLng
+}
+
+// LatLng is a spot on the map. The JSON names match Google's and
+// react-native-maps', so it can go straight to the app.
+type LatLng struct {
+	Latitude  float64 `json:"latitude"`
+	Longitude float64 `json:"longitude"`
 }
 
 // FindPeopleNearUser works out how many minutes each point would add to a
@@ -128,13 +141,26 @@ func FindFastestRoute(
 	}
 
 	// The field mask says which parts of the answer we want. Google requires it.
+	type location struct {
+		LatLng LatLng `json:"latLng"`
+	}
 	var response struct {
 		Routes []struct {
 			Duration                           string `json:"duration"`
 			OptimizedIntermediateWaypointIndex []int  `json:"optimizedIntermediateWaypointIndex"`
+			Polyline                           struct {
+				EncodedPolyline string `json:"encodedPolyline"`
+			} `json:"polyline"`
+			// One leg per stretch between stops, in the order they're driven.
+			Legs []struct {
+				StartLocation location `json:"startLocation"`
+				EndLocation   location `json:"endLocation"`
+			} `json:"legs"`
 		} `json:"routes"`
 	}
-	err := callRoutesAPI(apiKey, computeRoutesURL, "routes.duration,routes.optimizedIntermediateWaypointIndex", request, &response)
+	fieldMask := "routes.duration,routes.optimizedIntermediateWaypointIndex,routes.polyline.encodedPolyline," +
+		"routes.legs.startLocation,routes.legs.endLocation"
+	err := callRoutesAPI(apiKey, computeRoutesURL, fieldMask, request, &response)
 	if err != nil {
 		return FastestRouteResult{}, err
 	}
@@ -165,10 +191,61 @@ func FindFastestRoute(
 		return FastestRouteResult{}, err
 	}
 
+	// The map is extra, so a path Google sent wrong just means no map.
+	path, err := decodePolyline(route.Polyline.EncodedPolyline)
+	if err != nil {
+		path = nil
+	}
+
+	// Each leg starts where the last one ended, so the start of the first leg
+	// plus the end of every leg is every point in order.
+	var routePoints []LatLng
+	if len(route.Legs) == len(points)+1 {
+		routePoints = append(routePoints, route.Legs[0].StartLocation.LatLng)
+		for _, leg := range route.Legs {
+			routePoints = append(routePoints, leg.EndLocation.LatLng)
+		}
+	}
+
 	return FastestRouteResult{
 		Locations: orderedLocations,
 		Duration:  duration,
+		Path:      path,
+		Points:    routePoints,
 	}, nil
+}
+
+// decodePolyline reads one of Google's encoded polylines, a whole path packed
+// into a short string. See
+// https://developers.google.com/maps/documentation/utilities/polylinealgorithm
+func decodePolyline(encoded string) ([]LatLng, error) {
+	var path []LatLng
+	// Each point is stored as how far it is from the one before.
+	latitude, longitude := 0, 0
+	for i := 0; i < len(encoded); {
+		for _, value := range []*int{&latitude, &longitude} {
+			result, shift := 0, 0
+			for {
+				if i >= len(encoded) {
+					return nil, fmt.Errorf("polyline ended in the middle of a point")
+				}
+				chunk := int(encoded[i]) - 63
+				i++
+				result |= (chunk & 0x1f) << shift
+				shift += 5
+				if chunk < 0x20 {
+					break
+				}
+			}
+			if result&1 != 0 {
+				*value += ^(result >> 1)
+			} else {
+				*value += result >> 1
+			}
+		}
+		path = append(path, LatLng{Latitude: float64(latitude) / 1e5, Longitude: float64(longitude) / 1e5})
+	}
+	return path, nil
 }
 
 // routesWaypoint is a place in a Routes API request, given by its address.

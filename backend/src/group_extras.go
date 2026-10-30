@@ -40,18 +40,33 @@ type GroupMessage struct {
 	SentAt   time.Time `json:"sentAt"`
 }
 
-// RoutePlan is the pickup order for a group. It only has first names, never
-// addresses.
+// RoutePlan is the pickup order for a group. Riders only get first names,
+// never addresses.
 type RoutePlan struct {
 	Stops []RouteStop `json:"stops"`
 	// Minutes is how long the whole drive to campus takes.
 	Minutes int `json:"minutes"`
+	// Map is only for the driver, since it shows where everyone lives. It's
+	// left out for riders, and if Google didn't send what it needs.
+	Map *RouteMap `json:"map,omitempty"`
 }
 
 // RouteStop is one rider to pick up.
 type RouteStop struct {
 	UserID    string `json:"userId"`
 	FirstName string `json:"firstName"`
+	// Location is where they get picked up. Only in the driver's map.
+	Location *LatLng `json:"location,omitempty"`
+}
+
+// RouteMap is what the driver's app needs to draw the route.
+type RouteMap struct {
+	// Path is the road to drive, from the driver's home to campus.
+	Path []LatLng `json:"path"`
+	// Start is the driver's home.
+	Start LatLng `json:"start"`
+	// Campus is where the drive ends.
+	Campus LatLng `json:"campus"`
 }
 
 // AddressShare is where you stand with one person on sharing addresses.
@@ -125,10 +140,10 @@ func sendGroupMessageHandler(w http.ResponseWriter, r *http.Request) {
 // --- Pickup order ---
 
 // getGroupRouteHandler gets the quickest order for the driver to pick
-// everyone up in group {groupID}. Only members can see it. It answers 503
-// without GOOGLE_MAPS_API_KEY.
+// everyone up in group {groupID}. Only members can see it, and only the driver
+// (the owner) gets the map. It answers 503 without GOOGLE_MAPS_API_KEY.
 func getGroupRouteHandler(w http.ResponseWriter, r *http.Request) {
-	_, group, ok := groupSetup(w, r)
+	userID, group, ok := groupSetup(w, r)
 	if !ok {
 		return
 	}
@@ -182,14 +197,28 @@ func getGroupRouteHandler(w http.ResponseWriter, r *http.Request) {
 	// Maps gives back addresses in order, so match each one back to its rider.
 	// picked is in case two riders live together.
 	plan := RoutePlan{Stops: []RouteStop{}, Minutes: int(math.Round(route.Duration.Minutes()))}
+	// The driver already sees every rider's address, so they can have the map.
+	// route.Points is the driver's home, each stop, then campus.
+	showMap := userID == group.OwnerID && len(route.Path) > 0 && len(route.Points) == len(route.Locations)+2
 	picked := make(map[string]bool)
-	for _, location := range route.Locations {
+	for i, location := range route.Locations {
 		for _, rider := range riders {
 			if !picked[rider.ID] && rider.HomeAddress == location {
 				picked[rider.ID] = true
-				plan.Stops = append(plan.Stops, RouteStop{UserID: rider.ID, FirstName: rider.FirstName})
+				stop := RouteStop{UserID: rider.ID, FirstName: rider.FirstName}
+				if showMap {
+					stop.Location = &route.Points[i+1]
+				}
+				plan.Stops = append(plan.Stops, stop)
 				break
 			}
+		}
+	}
+	if showMap {
+		plan.Map = &RouteMap{
+			Path:   route.Path,
+			Start:  route.Points[0],
+			Campus: route.Points[len(route.Points)-1],
 		}
 	}
 	writeJSON(w, http.StatusOK, plan)
