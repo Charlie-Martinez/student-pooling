@@ -17,6 +17,8 @@ type WaypointResult struct {
 	DetourMinutes float64
 	// IsWithinLimit is whether DetourMinutes is at most the limit asked for.
 	IsWithinLimit bool
+	// Found is false if google maps can't find the address.
+	Found bool
 }
 
 // FastestRouteResult is the best order to make pickups in, from
@@ -84,8 +86,18 @@ func FindPeopleNearUser(
 	// 4. Calculate added detour time for each point
 	var results []WaypointResult
 	for i, pt := range points {
-		leg1 := matrixFromStart.Rows[0].Elements[i].Duration
-		leg2 := matrixToEnd.Rows[i].Elements[0].Duration
+		element1 := matrixFromStart.Rows[0].Elements[i]
+		element2 := matrixToEnd.Rows[i].Elements[0]
+
+		// Google Maps says "OK" when it found a route. This is so when an address can't be found
+		// it doesn't look like a 0 minute detour.
+		if element1.Status != "OK" || element2.Status != "OK" {
+			results = append(results, WaypointResult{Location: pt, Found: false})
+			continue
+		}
+
+		leg1 := element1.Duration
+		leg2 := element2.Duration
 		totalTripWithStop := leg1 + leg2
 
 		detour := totalTripWithStop - baselineDuration
@@ -95,6 +107,7 @@ func FindPeopleNearUser(
 			Location:      pt,
 			DetourMinutes: detourMinutes,
 			IsWithinLimit: detourMinutes <= maxDetourMinutes,
+			Found:         true,
 		})
 	}
 
