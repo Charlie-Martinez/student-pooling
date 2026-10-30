@@ -9,7 +9,7 @@ require (
 	google.golang.org/api v0.297.0
 )
 
-require go.opencensus.io v0.24.0 // indirect
+require github.com/joho/godotenv v1.5.1
 
 require (
 	cel.dev/expr v0.25.2 // indirect
@@ -61,5 +61,4 @@ require (
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20260819154853-08b0e4226688 // indirect
 	google.golang.org/grpc v1.83.2 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
-	googlemaps.github.io/maps v1.7.0
 )

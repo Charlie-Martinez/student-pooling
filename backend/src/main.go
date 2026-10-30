@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"firebase.google.com/go/auth"
 	rtdb "firebase.google.com/go/db"
 	"github.com/gorilla/mux"
+	"github.com/joho/godotenv"
 	"google.golang.org/api/option"
 )
 
@@ -38,6 +40,13 @@ var authClient *auth.Client
 // every endpoint except /health answers 503.
 func main() {
 	ctx = context.Background()
+
+	// Settings like GOOGLE_MAPS_API_KEY can go in backend/.env instead of being
+	// set in the terminal each time. Anything already set in the terminal wins.
+	if err := godotenv.Load(); err != nil && !errors.Is(err, os.ErrNotExist) {
+		log.Printf("Couldn't read .env: %v", err)
+	}
+	requireLogin = os.Getenv("REQUIRE_LOGIN") == "true"
 
 	if err := initFirebase(); err != nil {
 		log.Printf("Firebase database not initialized: %v", err)

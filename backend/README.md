@@ -294,13 +294,17 @@ key in `GOOGLE_MAPS_API_KEY`:
   get you. They're rounded up to the next 10 minutes so nobody can figure out
   where the driver lives.
 
-The key needs the Directions API and Distance Matrix API turned on in Google
-Cloud. Set it before starting the server:
+The key needs the **Routes API** turned on in Google Cloud (the old Directions
+and Distance Matrix APIs aren't used). Put it in `backend/.env`, which the
+server reads when it starts and git ignores:
 
 ```powershell
-$env:GOOGLE_MAPS_API_KEY="your key"
+Copy-Item .env.example .env   # then fill in GOOGLE_MAPS_API_KEY
 go run ./src
 ```
+
+A key set in the terminal (`$env:GOOGLE_MAPS_API_KEY="your key"`) wins over
+the one in `.env`.
 
 ### Google Calendar
 

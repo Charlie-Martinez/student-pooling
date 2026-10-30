@@ -1,12 +1,27 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
+	"strings"
 	"time"
-
-	"googlemaps.github.io/maps"
 )
+
+// Google's Routes API. It replaced the old Directions and Distance Matrix
+// APIs, which new Google Cloud projects can't turn on anymore. The key needs
+// "Routes API" enabled. They're variables so tests can point them at a fake
+// server.
+var (
+	computeRoutesURL      = "https://routes.googleapis.com/directions/v2:computeRoutes"
+	computeRouteMatrixURL = "https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix"
+)
+
+// routesClient is shared so every call doesn't open a new connection.
+var routesClient = &http.Client{Timeout: 20 * time.Second}
 
 // WaypointResult is how far out of the way one pickup point is, from
 // FindPeopleNearUser.
@@ -36,7 +51,7 @@ type FastestRouteResult struct {
 //
 // start, end and points can be anything Google Maps understands, like
 // addresses. It returns one WaypointResult per point, in the same order.
-// It makes three Google Maps API calls however many points there are.
+// It makes two Google Maps API calls however many points there are.
 func FindPeopleNearUser(
 	apiKey string,
 	start string,
@@ -44,65 +59,37 @@ func FindPeopleNearUser(
 	points []string,
 	maxDetourMinutes float64,
 ) ([]WaypointResult, error) {
-	c, err := maps.NewClient(maps.WithAPIKey(apiKey))
+	// 1. Start -> End (the baseline) and Start -> every point, in one call.
+	// Destination 0 is the end, destination i+1 is points[i].
+	fromStart, err := routeMatrix(apiKey, []string{start}, append([]string{end}, points...))
+	if err != nil {
+		return nil, err
+	}
+	baseline, ok := fromStart[[2]int{0, 0}]
+	if !ok {
+		return nil, fmt.Errorf("could not find a route from %q to %q", start, end)
+	}
+
+	// 2. Every point -> End
+	toEnd, err := routeMatrix(apiKey, points, []string{end})
 	if err != nil {
 		return nil, err
 	}
 
-	// 1. Get baseline duration from Start -> End
-	baseReq := &maps.DirectionsRequest{
-		Origin:      start,
-		Destination: end,
-		Mode:        maps.TravelModeDriving,
-	}
-	baseRoutes, _, err := c.Directions(context.Background(), baseReq)
-	if err != nil || len(baseRoutes) == 0 {
-		return nil, fmt.Errorf("could not fetch baseline route: %w", err)
-	}
-	baselineDuration := baseRoutes[0].Legs[0].Duration
-
-	// 2. Fetch Start -> All Points
-	fromStartReq := &maps.DistanceMatrixRequest{
-		Origins:      []string{start},
-		Destinations: points,
-		Mode:         maps.TravelModeDriving,
-	}
-	matrixFromStart, err := c.DistanceMatrix(context.Background(), fromStartReq)
-	if err != nil {
-		return nil, err
-	}
-
-	// 3. Fetch All Points -> End
-	toEndReq := &maps.DistanceMatrixRequest{
-		Origins:      points,
-		Destinations: []string{end},
-		Mode:         maps.TravelModeDriving,
-	}
-	matrixToEnd, err := c.DistanceMatrix(context.Background(), toEndReq)
-	if err != nil {
-		return nil, err
-	}
-
-	// 4. Calculate added detour time for each point
+	// 3. Calculate added detour time for each point
 	var results []WaypointResult
 	for i, pt := range points {
-		element1 := matrixFromStart.Rows[0].Elements[i]
-		element2 := matrixToEnd.Rows[i].Elements[0]
+		leg1, found1 := fromStart[[2]int{0, i + 1}]
+		leg2, found2 := toEnd[[2]int{i, 0}]
 
-		// Google Maps says "OK" when it found a route. This is so when an address can't be found
-		// it doesn't look like a 0 minute detour.
-		if element1.Status != "OK" || element2.Status != "OK" {
+		// Missing means Google couldn't find a route. This is so when an address
+		// can't be found it doesn't look like a 0 minute detour.
+		if !found1 || !found2 {
 			results = append(results, WaypointResult{Location: pt, Found: false})
 			continue
 		}
 
-		leg1 := element1.Duration
-		leg2 := element2.Duration
-		totalTripWithStop := leg1 + leg2
-
-		detour := totalTripWithStop - baselineDuration
-		detourMinutes := detour.Minutes()
-
+		detourMinutes := (leg1 + leg2 - baseline).Minutes()
 		results = append(results, WaypointResult{
 			Location:      pt,
 			DetourMinutes: detourMinutes,
@@ -127,39 +114,159 @@ func FindFastestRoute(
 		return FastestRouteResult{}, fmt.Errorf("a maximum of 5 points is supported")
 	}
 
-	c, err := maps.NewClient(maps.WithAPIKey(apiKey))
-	if err != nil {
-		return FastestRouteResult{}, err
+	intermediates := make([]routesWaypoint, len(points))
+	for i, pt := range points {
+		intermediates[i] = routesWaypoint{Address: pt}
+	}
+	request := map[string]any{
+		"origin":                routesWaypoint{Address: start},
+		"destination":           routesWaypoint{Address: end},
+		"intermediates":         intermediates,
+		"travelMode":            "DRIVE",
+		"optimizeWaypointOrder": true,
 	}
 
-	waypoints := append([]string{"optimize:true"}, points...)
-	request := &maps.DirectionsRequest{
-		Origin:      start,
-		Destination: end,
-		Waypoints:   waypoints,
-		Mode:        maps.TravelModeDriving,
+	// The field mask says which parts of the answer we want. Google requires it.
+	var response struct {
+		Routes []struct {
+			Duration                           string `json:"duration"`
+			OptimizedIntermediateWaypointIndex []int  `json:"optimizedIntermediateWaypointIndex"`
+		} `json:"routes"`
 	}
-	routes, _, err := c.Directions(context.Background(), request)
+	err := callRoutesAPI(apiKey, computeRoutesURL, "routes.duration,routes.optimizedIntermediateWaypointIndex", request, &response)
 	if err != nil {
 		return FastestRouteResult{}, err
 	}
-	if len(routes) == 0 {
+	if len(response.Routes) == 0 {
 		return FastestRouteResult{}, fmt.Errorf("could not find a route")
 	}
 
-	route := routes[0]
+	route := response.Routes[0]
+	if len(route.OptimizedIntermediateWaypointIndex) != len(points) {
+		return FastestRouteResult{}, fmt.Errorf("google maps returned %d stops for %d points", len(route.OptimizedIntermediateWaypointIndex), len(points))
+	}
 	orderedLocations := make([]string, 0, len(points))
-	for _, index := range route.WaypointOrder {
+	for _, index := range route.OptimizedIntermediateWaypointIndex {
 		orderedLocations = append(orderedLocations, points[index])
 	}
 
-	var duration time.Duration
-	for _, leg := range route.Legs {
-		duration += leg.Duration
+	duration, err := parseRoutesDuration(route.Duration)
+	if err != nil {
+		return FastestRouteResult{}, err
 	}
 
 	return FastestRouteResult{
 		Locations: orderedLocations,
 		Duration:  duration,
 	}, nil
+}
+
+// routesWaypoint is a place in a Routes API request, given by its address.
+type routesWaypoint struct {
+	Address string `json:"address"`
+}
+
+// routeMatrix asks for the drive time from every origin to every destination.
+// The answer is keyed by {origin index, destination index}. Pairs Google
+// couldn't find a route for are left out.
+func routeMatrix(apiKey string, origins []string, destinations []string) (map[[2]int]time.Duration, error) {
+	type matrixWaypoint struct {
+		Waypoint routesWaypoint `json:"waypoint"`
+	}
+	toWaypoints := func(addresses []string) []matrixWaypoint {
+		waypoints := make([]matrixWaypoint, len(addresses))
+		for i, address := range addresses {
+			waypoints[i] = matrixWaypoint{routesWaypoint{address}}
+		}
+		return waypoints
+	}
+	request := map[string]any{
+		"origins":      toWaypoints(origins),
+		"destinations": toWaypoints(destinations),
+		"travelMode":   "DRIVE",
+	}
+
+	// Google leaves out an index when it's 0, so a missing index means 0.
+	var elements []struct {
+		OriginIndex      int    `json:"originIndex"`
+		DestinationIndex int    `json:"destinationIndex"`
+		Duration         string `json:"duration"`
+		Condition        string `json:"condition"`
+		Status           struct {
+			Code int `json:"code"`
+		} `json:"status"`
+	}
+	err := callRoutesAPI(apiKey, computeRouteMatrixURL, "originIndex,destinationIndex,duration,condition,status", request, &elements)
+	if err != nil {
+		return nil, err
+	}
+
+	durations := make(map[[2]int]time.Duration)
+	for _, element := range elements {
+		if element.Status.Code != 0 || element.Condition != "ROUTE_EXISTS" {
+			continue
+		}
+		duration, err := parseRoutesDuration(element.Duration)
+		if err != nil {
+			return nil, err
+		}
+		durations[[2]int{element.OriginIndex, element.DestinationIndex}] = duration
+	}
+	return durations, nil
+}
+
+// callRoutesAPI sends request as JSON to a Routes API url and reads the answer
+// into response. fieldMask lists the fields we want back.
+func callRoutesAPI(apiKey string, url string, fieldMask string, request any, response any) error {
+	body, err := json.Marshal(request)
+	if err != nil {
+		return err
+	}
+
+	httpRequest, err := http.NewRequestWithContext(context.Background(), http.MethodPost, url, bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	httpRequest.Header.Set("Content-Type", "application/json")
+	httpRequest.Header.Set("X-Goog-Api-Key", apiKey)
+	httpRequest.Header.Set("X-Goog-FieldMask", fieldMask)
+
+	httpResponse, err := routesClient.Do(httpRequest)
+	if err != nil {
+		return err
+	}
+	defer httpResponse.Body.Close()
+
+	data, err := io.ReadAll(httpResponse.Body)
+	if err != nil {
+		return err
+	}
+
+	// Google explains errors like a bad key or the API not being turned on as
+	// {"error": {"message": "..."}}.
+	if httpResponse.StatusCode != http.StatusOK {
+		var googleError struct {
+			Error struct {
+				Message string `json:"message"`
+			} `json:"error"`
+		}
+		if json.Unmarshal(data, &googleError) == nil && googleError.Error.Message != "" {
+			return fmt.Errorf("routes api: %s (status %d)", googleError.Error.Message, httpResponse.StatusCode)
+		}
+		return fmt.Errorf("routes api: status %d: %s", httpResponse.StatusCode, strings.TrimSpace(string(data)))
+	}
+
+	return json.Unmarshal(data, response)
+}
+
+// parseRoutesDuration reads a Routes API duration like "754s".
+func parseRoutesDuration(value string) (time.Duration, error) {
+	if value == "" {
+		return 0, nil
+	}
+	duration, err := time.ParseDuration(value)
+	if err != nil {
+		return 0, fmt.Errorf("routes api sent a duration we couldn't read: %q", value)
+	}
+	return duration, nil
 }

@@ -3,13 +3,13 @@ package main
 import (
 	"errors"
 	"net/http"
-	"os"
 	"strings"
 )
 
 // requireLogin is false (dev mode) unless the server is started with
-// REQUIRE_LOGIN=true. See "Testing without logging in" in README.md.
-var requireLogin = os.Getenv("REQUIRE_LOGIN") == "true"
+// REQUIRE_LOGIN=true, in the terminal or in .env. main sets it after loading
+// .env. See "Testing without logging in" in README.md.
+var requireLogin bool
 
 // getSignedInUser figures out who sent a request and whether they're allowed
 // to use the app. It returns their user ID and email. Every endpoint except
