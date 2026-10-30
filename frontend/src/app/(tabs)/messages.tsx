@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -7,13 +8,15 @@ import { colors } from '@/constants/colors';
 import { type Conversation } from '@/lib/api';
 import { apiRequest } from '@/lib/api-request';
 import { formatMessageTime } from '@/lib/time';
+import { useGroups } from '@/lib/use-groups';
 
 /**
- * Lists everyone you've messaged with, newest first. Tapping one opens the
- * chat (app/chat/[userId].tsx).
+ * Your group chats, then everyone you've messaged with, newest first. Tapping
+ * one opens that chat.
  */
 export default function MessagesScreen() {
   const router = useRouter();
+  const { groups } = useGroups();
 
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [loading, setLoading] = useState(true);
@@ -65,6 +68,37 @@ export default function MessagesScreen() {
           <Text style={styles.title}>Messages</Text>
           <Text style={styles.subtitle}>Your conversations</Text>
         </View>
+
+        {groups.length > 0 ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Group chats</Text>
+            {groups.map((group) => (
+              <Pressable
+                key={group.id}
+                style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+                onPress={() =>
+                  router.push({
+                    pathname: '/chat/[userId]',
+                    params: { userId: group.id, name: group.name, group: 'true' },
+                  })
+                }
+              >
+                <View style={styles.avatar}>
+                  <Ionicons name="people" size={18} color={colors.green} />
+                </View>
+                <View style={styles.rowText}>
+                  <Text style={styles.name} numberOfLines={1}>
+                    {group.name}
+                  </Text>
+                  <Text style={styles.preview}>
+                    {group.members.length} {group.members.length === 1 ? 'person' : 'people'}
+                  </Text>
+                </View>
+              </Pressable>
+            ))}
+            <Text style={styles.sectionTitle}>Direct messages</Text>
+          </View>
+        ) : null}
 
         {error !== '' ? (
           <View style={styles.card}>
@@ -124,6 +158,8 @@ const styles = StyleSheet.create({
   message: { padding: 20, fontSize: 16, color: colors.textLight },
 
   heading: { gap: 2 },
+  section: { gap: 12 },
+  sectionTitle: { fontSize: 13, fontWeight: 'bold', color: colors.textLight },
   title: { fontSize: 24, fontWeight: 'bold', color: colors.text },
   subtitle: { fontSize: 13, color: colors.textLight },
 
