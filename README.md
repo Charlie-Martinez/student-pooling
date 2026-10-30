@@ -12,6 +12,8 @@ Early development.
 - Go 1.26+
 - Node.js
 - Firebase service account JSON (`firedb_config.json`, look in the discord server for the updated file) in `Student_Pooling/backend/`
+- A Google Maps key in `Student_Pooling/backend/.env` (optional, only for
+  pickup order and detour times; copy `backend/.env.example` to start)
 - GNU Make 4.4.1
 - An Expo account (`make setup` asks you to log in)
 
@@ -164,8 +166,9 @@ Some things to try:
 - **Alice** and **Bob** already share addresses, so they see each other's on
   the group screen. Diana offered to share with Alice, so Alice can say yes.
 
-Pickup order needs a Google Maps key (see
-[Google Maps](backend/README.md#google-maps)).
+Pickup order and detour times need a Google Maps key with the Routes API
+turned on, saved in `backend/.env` (copy `backend/.env.example`). See
+[Google Maps](backend/README.md#google-maps).
 
 Running `make seed` again puts all of this back the way it was.
 
@@ -216,25 +219,32 @@ the API description (`backend/openapi.yaml`) up to date.
 
 ## Current status
 
-- **Done:** email and password sign up, log in and log out, creating your
-  profile after sign up, loading your profile, messages (your conversations
-  list, plus a chat screen to read and reply), friends (search by name or
-  email, friend requests, remove friends, and start a message from a friend),
-  groups (a Groups tab, starting a group, adding friends, and a screen for
-  each group where the owner can remove people, give the group to someone
-  else, or delete it, and everyone else can leave).
-  - Edit Profile, on the profile screen.
-  - Campus schedules (Luke's preference sets) on the profile screen.
-  - Group schedules, set by the owner (the driver).
+- **Done:**
+  - Accounts: email and password sign up, log in and log out, creating your
+    profile after sign up, and Edit Profile on the profile screen.
+  - Messages: your conversations list, plus a chat screen to read and reply.
+    You can only message friends and people in the same group.
+  - Friends: search by name or email, friend requests, remove friends, and
+    start a message from a friend.
+  - Groups: a Groups tab, starting a group, adding friends, and a screen for
+    each group where the owner can remove people, give the group to someone
+    else, or delete it, and everyone else can leave.
+  - Group chat for every group.
+  - Campus schedules (Luke's preference sets) on the profile screen, and
+    group schedules set by the owner (the driver).
   - Find Ride: groups that fit your schedule. You ask to join and the owner
     lets you in or says no.
-  - Group chat for every group.
   - Your next ride on Home, from your groups' schedules.
   - Address sharing: home addresses stay hidden until both people agree. A
     group's driver can always see their riders' addresses for pickups.
-  - Messages only between friends and people in the same group.
-  - Pickup order and detour times, once we have a Google Maps key.
+  - Google Maps: the backend now uses Google's Routes API (the old Directions
+    and Distance Matrix APIs can't be turned on for new projects anymore).
+    The key goes in `backend/.env` (see
+    [Google Maps](backend/README.md#google-maps)).
 - **In progress:**
+  - Pickup order on the group screen and detour times on Find Ride. These
+    work with a key in `backend/.env`, but still need more testing with real
+    addresses. The latest fix handles a group with only one rider.
   - New messages show up by checking every 5 seconds while a chat is open,
     not instantly.
   - "Sign in with Google" is hidden for now (commented out on the login and
@@ -243,6 +253,6 @@ the API description (`backend/openapi.yaml`) up to date.
     Google Calendars, which the backend's `GET /api/users/me/calendars`
     endpoint is ready for.
 - **To Do:**
-  - Route creation in groups
-  - A Google Maps API key for pickup order and detour times
-  - Notifications
+  - Notifications (new messages, join requests, ride reminders)
+  - Instant messages instead of checking every 5 seconds
+  - Show the route on a map, not just the pickup order

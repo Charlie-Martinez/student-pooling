@@ -3,3 +3,4 @@ api-docs.html
 
 # Built programs, like from `go build` on Windows. Build them yourself instead.
 *.exe
+.vscode
