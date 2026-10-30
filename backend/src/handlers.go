@@ -312,6 +312,9 @@ func createMessageHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// The sender gets it too, in case they have the chat open somewhere else.
+	live.send([]string{message.SenderID, message.ReceiverID}, LiveEvent{Type: liveEventMessage, Message: message})
+
 	writeJSON(w, http.StatusCreated, message)
 }
 

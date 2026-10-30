@@ -31,6 +31,9 @@ function getApiUrl() {
 /** Where the Go API is, ending in `/api`. See getApiUrl for how it's worked out. */
 export const API_URL = getApiUrl();
 
+/** The live connection's WebSocket address, from {@link API_URL}. See live.tsx. */
+export const LIVE_URL = API_URL.replace(/^http/, 'ws') + '/live';
+
 /**
  * Someone's full profile, from `GET /users/me`.
  */
@@ -183,6 +186,14 @@ export type Message = {
   /** ISO time string. */
   sentAt: string;
 };
+
+/**
+ * Something that just happened, sent over the live connection (`GET /live`)
+ * to everyone it's about. You get your own messages too.
+ */
+export type LiveEvent =
+  | { type: 'message'; message: Message }
+  | { type: 'groupMessage'; groupId: string; message: GroupMessage };
 
 /** One row in the Messages tab, from `GET /messages`. */
 export type Conversation = {

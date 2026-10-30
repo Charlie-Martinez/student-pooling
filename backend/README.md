@@ -120,6 +120,7 @@ See [How login works](#how-login-works) above.
 | GET    | `/messages`                     | Your conversations: who each is with and the newest message, newest first |
 | POST   | `/messages`                     | Send a message to a friend or someone in your groups            |
 | GET    | `/messages/{userA}/{userB}`     | Conversation between two users (you have to be one of them)     |
+| GET    | `/live`                         | WebSocket that sends new messages as they're sent (see [below](#live-connection)) |
 | GET    | `/friends`                      | Your friends, requests sent to you, and requests you sent       |
 | DELETE | `/friends/{userID}`             | Remove a friend (from both of your lists)                       |
 | POST   | `/friends/requests/{userID}`    | Send a friend request                                           |
@@ -282,6 +283,34 @@ they need them for pickups. Joining the group counts as agreeing.
 ```json
 { "test_user_002": { "status": "rider", "homeAddress": "1000 N Tryon St" }, "test_user_004": { "status": "incoming" } }
 ```
+
+### Live connection
+
+The code is in `src/live.go`. `GET /live` is a WebSocket the app keeps open
+while someone is logged in, so new messages show up right away instead of the
+app checking every few seconds. WebSockets can't send headers, so the first
+message the app sends is its login:
+
+```json
+{ "authorization": "Bearer <token>" }
+```
+
+(`"Dev test_user_002"` works in dev mode, same as the header.) The server
+answers `{"type": "ready"}`, then sends an event every time a message is sent
+to or by you:
+
+```json
+{ "type": "message", "message": { "id": "...", "senderId": "...", "receiverId": "...", "content": "hi", "sentAt": "..." } }
+{ "type": "groupMessage", "groupId": "...", "message": { "id": "...", "senderId": "...", "content": "hi", "sentAt": "..." } }
+```
+
+A wrong login closes it with code `4001`. Nothing is saved for people who
+aren't connected, so the app reloads its screens when it reconnects, and the
+chat screen goes back to checking every 5 seconds while it's down.
+
+The server keeps connections in memory, so this only works with one copy of
+the server running. That's fine for now. If we ever run more than one, we'd
+need something like Firebase listeners to pass events between them.
 
 ### Google Maps
 

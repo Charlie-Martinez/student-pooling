@@ -11,6 +11,8 @@ require (
 
 require github.com/joho/godotenv v1.5.1
 
+require github.com/gorilla/websocket v1.5.3
+
 require (
 	cel.dev/expr v0.25.2 // indirect
 	cloud.google.com/go v0.123.0 // indirect

@@ -35,14 +35,20 @@ var requireLogin bool
 // Dev mode (the default): a request without a real login token acts as a made up test 
 // user instead so we can test without logging in. See getDevUser at the bottom of this file.
 func getSignedInUser(r *http.Request) (string, string, error) {
+	return checkAuthorization(r.Header.Get("Authorization"))
+}
+
+// checkAuthorization does getSignedInUser's checks on an Authorization value
+// like "Bearer <token>". The live connection (live.go) uses it directly, since
+// the app sends its token in the first message there instead of a header.
+func checkAuthorization(header string) (string, string, error) {
 	// authClient is set up in initFirebase (main.go) so if Firebase didn't
 	// start then there's nothing to check tokens with.
 	if authClient == nil {
 		return "", "", errors.New("Firebase Auth is not configured yet")
 	}
 
-	// First we need to take the token out of the "Authorization: Bearer <token>" header.
-	header := r.Header.Get("Authorization")
+	// First we need to take the token out of the "Authorization: Bearer <token>" value.
 
 	// Dev mode: no real login token means we use a made-up test user instead.
 	if !requireLogin && !strings.HasPrefix(header, "Bearer ") {

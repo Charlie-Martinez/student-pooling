@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors } from '@/constants/colors';
 import { type Conversation } from '@/lib/api';
 import { apiRequest } from '@/lib/api-request';
+import { useLiveEvent } from '@/lib/live';
 import { formatMessageTime } from '@/lib/time';
 import { useGroups } from '@/lib/use-groups';
 
@@ -44,6 +45,14 @@ export default function MessagesScreen() {
       loadConversations();
     }, [loadConversations])
   );
+
+  // And whenever a direct message is sent to or by you, so the list stays
+  // current while you're looking at it.
+  useLiveEvent((event) => {
+    if (event.type === 'message') {
+      loadConversations();
+    }
+  });
 
   function handleRefresh() {
     setRefreshing(true);
