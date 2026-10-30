@@ -52,6 +52,33 @@ func TestFindFastestRoute(t *testing.T) {
 	}
 }
 
+func TestFindFastestRouteOneStop(t *testing.T) {
+	// With one stop there's nothing to reorder and Google says -1.
+	server := fakeRoutesAPI(t, func(w http.ResponseWriter, body map[string]any) {
+		w.Write([]byte(`{"routes":[{"duration":"900s","optimizedIntermediateWaypointIndex":[-1]}]}`))
+	})
+	computeRoutesURL = server.URL
+
+	route, err := FindFastestRoute("test-key", "home", "campus", []string{"a"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(route.Locations, []string{"a"}) {
+		t.Errorf("wrong order: %v", route.Locations)
+	}
+}
+
+func TestFindFastestRouteBadIndex(t *testing.T) {
+	server := fakeRoutesAPI(t, func(w http.ResponseWriter, body map[string]any) {
+		w.Write([]byte(`{"routes":[{"duration":"900s","optimizedIntermediateWaypointIndex":[5,0]}]}`))
+	})
+	computeRoutesURL = server.URL
+
+	if _, err := FindFastestRoute("test-key", "home", "campus", []string{"a", "b"}); err == nil {
+		t.Error("want an error, not a crash")
+	}
+}
+
 func TestFindFastestRouteGoogleError(t *testing.T) {
 	server := fakeRoutesAPI(t, func(w http.ResponseWriter, body map[string]any) {
 		w.WriteHeader(http.StatusForbidden)

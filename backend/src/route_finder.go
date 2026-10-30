@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 )
@@ -142,12 +143,21 @@ func FindFastestRoute(
 	}
 
 	route := response.Routes[0]
-	if len(route.OptimizedIntermediateWaypointIndex) != len(points) {
-		return FastestRouteResult{}, fmt.Errorf("google maps returned %d stops for %d points", len(route.OptimizedIntermediateWaypointIndex), len(points))
-	}
-	orderedLocations := make([]string, 0, len(points))
-	for _, index := range route.OptimizedIntermediateWaypointIndex {
-		orderedLocations = append(orderedLocations, points[index])
+	order := route.OptimizedIntermediateWaypointIndex
+
+	// Google sends [-1] when it didn't reorder anything, like when there's
+	// only one stop. Then the stops stay in the order we sent them.
+	orderedLocations := slices.Clone(points)
+	if !slices.Contains(order, -1) {
+		if len(order) != len(points) {
+			return FastestRouteResult{}, fmt.Errorf("google maps returned %d stops for %d points", len(order), len(points))
+		}
+		for i, index := range order {
+			if index < 0 || index >= len(points) {
+				return FastestRouteResult{}, fmt.Errorf("google maps returned stop %d for %d points", index, len(points))
+			}
+			orderedLocations[i] = points[index]
+		}
 	}
 
 	duration, err := parseRoutesDuration(route.Duration)
