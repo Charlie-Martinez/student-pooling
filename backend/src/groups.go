@@ -20,7 +20,9 @@ import (
 //	userGroups/{userID}/{groupID}  true for every group someone is in
 //
 // userGroups lets someone load their groups without reading every group.
-// Find Ride will build on this later.
+//
+// Schedules, Find Ride and group chat are in schedules.go, find_ride.go and
+// group_extras.go.
 
 // maxGroupNameLength is the longest a group name can be.
 const maxGroupNameLength = 60
@@ -32,6 +34,8 @@ type Group struct {
 	OwnerID   string          `json:"ownerId"`
 	CreatedAt time.Time       `json:"createdAt"`
 	MemberIDs map[string]bool `json:"memberIds"`
+	// Schedule is nil until the owner sets one.
+	Schedule *GroupSchedule `json:"schedule,omitempty"`
 }
 
 // GroupResponse is a group as the app gets it, with members' names filled in.
@@ -41,6 +45,8 @@ type GroupResponse struct {
 	OwnerID   string       `json:"ownerId"`
 	CreatedAt time.Time    `json:"createdAt"`
 	Members   []PublicUser `json:"members"`
+	// Schedule is left out until the owner sets one.
+	Schedule *GroupSchedule `json:"schedule,omitempty"`
 }
 
 // getMyGroupsHandler lists every group the signed in person is in, newest first.
@@ -149,7 +155,8 @@ func getGroupHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 // addGroupMemberHandler adds someone to group {groupID}. Only the group's
-// owner can add people, and only their friends. Body: {"userId": "..."}.
+// owner can add people, and only their friends, and not past the group size
+// in its schedule. Body: {"userId": "..."}.
 func addGroupMemberHandler(w http.ResponseWriter, r *http.Request) {
 	userID, group, ok := groupSetup(w, r)
 	if !ok {
@@ -178,10 +185,17 @@ func addGroupMemberHandler(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, "You can only add friends to a group")
 		return
 	}
+	if isGroupFull(group) {
+		writeError(w, http.StatusConflict, "This group is full. Make it bigger in its schedule first.")
+		return
+	}
 
 	err = updatePaths(map[string]interface{}{
 		"groups/" + group.ID + "/memberIds/" + newMemberID: true,
 		"userGroups/" + newMemberID + "/" + group.ID:       true,
+		// If they asked to join on Find Ride, clear that too.
+		"groupJoinRequests/" + group.ID + "/" + newMemberID: nil,
+		"userJoinRequests/" + newMemberID + "/" + group.ID:  nil,
 	})
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "Failed to add to group")
@@ -283,8 +297,8 @@ func transferGroupHandler(w http.ResponseWriter, r *http.Request) {
 	writeGroup(w, http.StatusOK, group)
 }
 
-// deleteGroupHandler deletes group {groupID} for everyone in it. Only the
-// owner can do this.
+// deleteGroupHandler deletes group {groupID} for everyone in it, along with
+// its chat and any requests to join it. Only the owner can do this.
 func deleteGroupHandler(w http.ResponseWriter, r *http.Request) {
 	userID, group, ok := groupSetup(w, r)
 	if !ok {
@@ -295,9 +309,22 @@ func deleteGroupHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	changes := map[string]interface{}{"groups/" + group.ID: nil}
+	requesterIDs, err := loadIDSet("groupJoinRequests/" + group.ID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Failed to delete group")
+		return
+	}
+
+	changes := map[string]interface{}{
+		"groups/" + group.ID:            nil,
+		"groupJoinRequests/" + group.ID: nil,
+		"groupMessages/" + group.ID:     nil,
+	}
 	for memberID := range group.MemberIDs {
 		changes["userGroups/"+memberID+"/"+group.ID] = nil
+	}
+	for requesterID := range requesterIDs {
+		changes["userJoinRequests/"+requesterID+"/"+group.ID] = nil
 	}
 	if err := updatePaths(changes); err != nil {
 		writeError(w, http.StatusInternalServerError, "Failed to delete group")
@@ -408,6 +435,7 @@ func toGroupResponse(group Group) (GroupResponse, error) {
 		OwnerID:   group.OwnerID,
 		CreatedAt: group.CreatedAt,
 		Members:   members,
+		Schedule:  group.Schedule,
 	}, nil
 }
 

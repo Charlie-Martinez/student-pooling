@@ -34,7 +34,15 @@ tags:
   - name: Friends
     description: Search, friend requests and friends (friends.go).
   - name: Groups
-    description: Carpool groups. Only a group's owner can change who's in it (groups.go).
+    description: Carpool groups, their schedules, pickup order and requests to join. Only a group's owner can change who's in it (groups.go, schedules.go, find_ride.go, group_extras.go).
+  - name: Schedules
+    description: Campus preference sets, when you want to get to and leave campus (schedules.go).
+  - name: Find Ride
+    description: Groups that match your preference sets (find_ride.go).
+  - name: Group chat
+    description: Messages to everyone in a group (group_extras.go).
+  - name: Addresses
+    description: Sharing home addresses once both people agree (group_extras.go).
   - name: Calendar
     description: Reading someone's Google Calendar live (handlers.go).
 
@@ -144,7 +152,7 @@ paths:
       tags: [Profiles]
       summary: Get someone's profile
       operationId: getUser
-      description: Returns the full profile, home address included.
+      description: Their home address is blank unless you've both agreed to share addresses (see Addresses), or it's you.
       parameters:
         - $ref: '#/components/parameters/UserID'
       responses:
@@ -156,6 +164,107 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+
+  /users/me/preference-sets:
+    get:
+      tags: [Schedules]
+      summary: Your campus preference sets
+      operationId: getMyPreferenceSets
+      description: Sorted by their first day. An empty list if you haven't added any.
+      responses:
+        '200':
+          description: Your preference sets.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/PreferenceSet' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+    post:
+      tags: [Schedules]
+      summary: Add a preference set
+      operationId: createPreferenceSet
+      description: Each day can only be in one of your sets, so a day that's already in another one gives a 409.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PreferenceSetInput' }
+      responses:
+        '201':
+          description: The saved set, tidied up (days in week order, times as HH:MM).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PreferenceSet' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+
+  /users/me/preference-sets/{setID}:
+    parameters:
+      - $ref: '#/components/parameters/SetID'
+    put:
+      tags: [Schedules]
+      summary: Change a preference set
+      operationId: updatePreferenceSet
+      description: Replaces the whole set. Same rules as adding one.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PreferenceSetInput' }
+      responses:
+        '200':
+          description: The saved set.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PreferenceSet' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+    delete:
+      tags: [Schedules]
+      summary: Delete a preference set
+      operationId: deletePreferenceSet
+      responses:
+        '204': { description: 'Deleted, or it was already gone.' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+
+  /groups/matches:
+    get:
+      tags: [Find Ride]
+      summary: Groups that match your schedule
+      operationId: findRide
+      description: |
+        Groups whose schedule fits yours, best first. A day fits when both
+        times are within `leeway` minutes of yours. Groups you asked to join
+        always come first. Members stay hidden.
+      parameters:
+        - name: leeway
+          in: query
+          required: false
+          schema: { type: integer, minimum: 0, maximum: 120, default: 30 }
+          description: How many minutes apart the times can be.
+      responses:
+        '200':
+          description: The matches.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FindRideResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '500': { $ref: '#/components/responses/ServerError' }
         '503': { $ref: '#/components/responses/NotConfigured' }
 
@@ -230,7 +339,7 @@ paths:
       tags: [Messages]
       summary: Send a message
       operationId: sendMessage
-      description: Sent from whoever is signed in. You can't message yourself.
+      description: Sent from whoever is signed in. You can only message friends and people in your groups, and not yourself.
       requestBody:
         required: true
         content:
@@ -244,6 +353,7 @@ paths:
               schema: { $ref: '#/components/schemas/Message' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '500': { $ref: '#/components/responses/ServerError' }
         '503': { $ref: '#/components/responses/NotConfigured' }
 
@@ -410,7 +520,7 @@ paths:
       tags: [Groups]
       summary: Delete a group
       operationId: deleteGroup
-      description: Owner only. Deletes it for everyone in it.
+      description: Owner only. Deletes it for everyone in it, along with its chat and requests to join.
       responses:
         '204': { description: Deleted. }
         '400': { $ref: '#/components/responses/BadRequest' }
@@ -427,7 +537,7 @@ paths:
       tags: [Groups]
       summary: Add a friend to a group
       operationId: addGroupMember
-      description: Owner only, and only their friends.
+      description: Owner only, and only their friends. A 409 if they're already in it or the group is full (groups without a schedule can have up to 6).
       requestBody:
         $ref: '#/components/requestBodies/UserIDBody'
       responses:
@@ -489,7 +599,7 @@ paths:
       tags: [Groups]
       summary: Give a group to another member
       operationId: transferGroup
-      description: Owner only. The new owner has to already be in the group. The old owner stays in as a regular member.
+      description: Owner only. The new owner has to already be in the group. The old owner stays in as a regular member. The owner drives, so the new owner becomes the driver.
       requestBody:
         $ref: '#/components/requestBodies/UserIDBody'
       responses:
@@ -502,6 +612,238 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+
+  /groups/{groupID}/schedule:
+    parameters:
+      - $ref: '#/components/parameters/GroupID'
+    put:
+      tags: [Groups]
+      summary: Set a group's schedule
+      operationId: updateGroupSchedule
+      description: Owner only. `maxMembers` can't be less than how many people are already in the group.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GroupSchedule' }
+      responses:
+        '200':
+          description: The updated group.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Group' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+
+  /groups/{groupID}/route:
+    parameters:
+      - $ref: '#/components/parameters/GroupID'
+    get:
+      tags: [Groups]
+      summary: Pickup order
+      operationId: getGroupRoute
+      description: |
+        The quickest order for the driver to pick everyone up, from Google
+        Maps. Only first names, never addresses. Answers 503 without a
+        `GOOGLE_MAPS_API_KEY`.
+      responses:
+        '200':
+          description: The pickup order.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RoutePlan' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '502':
+          description: Google Maps couldn't plan the route.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '503':
+          description: The server has no Google Maps key (or no Firebase).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /groups/{groupID}/requests:
+    parameters:
+      - $ref: '#/components/parameters/GroupID'
+    post:
+      tags: [Groups]
+      summary: Ask to join a group
+      operationId: askToJoinGroup
+      description: The group has to be on Find Ride and not full.
+      responses:
+        '200':
+          description: Asked.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  requested: { type: boolean, const: true }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+    get:
+      tags: [Groups]
+      summary: Who has asked to join
+      operationId: getJoinRequests
+      description: Owner only. Sorted by name.
+      responses:
+        '200':
+          description: The people who asked.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/PublicUser' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+
+  /groups/{groupID}/requests/{userID}/accept:
+    parameters:
+      - $ref: '#/components/parameters/GroupID'
+      - $ref: '#/components/parameters/UserID'
+    post:
+      tags: [Groups]
+      summary: Let someone into a group
+      operationId: acceptJoinRequest
+      description: Owner only. They have to have asked, and the group can't be full.
+      responses:
+        '200':
+          description: The updated group.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Group' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+
+  /groups/{groupID}/requests/{userID}:
+    parameters:
+      - $ref: '#/components/parameters/GroupID'
+      - $ref: '#/components/parameters/UserID'
+    delete:
+      tags: [Groups]
+      summary: Turn down or cancel a request to join
+      operationId: deleteJoinRequest
+      description: The owner can say no to anyone's request, and you can cancel your own.
+      responses:
+        '204': { description: Removed. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+
+  /groups/{groupID}/messages:
+    parameters:
+      - $ref: '#/components/parameters/GroupID'
+    get:
+      tags: [Group chat]
+      summary: A group's chat
+      operationId: getGroupMessages
+      description: Members only. Oldest first.
+      responses:
+        '200':
+          description: The messages.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/GroupMessage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+    post:
+      tags: [Group chat]
+      summary: Send to a group's chat
+      operationId: sendGroupMessage
+      description: Members only. The server fills in the ID, sender and time.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content: { type: string, minLength: 1, example: Running 5 minutes late! }
+      responses:
+        '201':
+          description: The saved message.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GroupMessage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+
+  /address-shares:
+    get:
+      tags: [Addresses]
+      summary: Who you share addresses with
+      operationId: getAddressShares
+      description: By user ID. If you drive a group, its riders show up as `rider` with their address. People you have nothing with aren't listed.
+      responses:
+        '200':
+          description: Your address sharing.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AddressShares' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+
+  /address-shares/{userID}:
+    parameters:
+      - $ref: '#/components/parameters/UserID'
+    post:
+      tags: [Addresses]
+      summary: Offer to share addresses
+      operationId: offerAddressShare
+      description: Only with friends or people in your groups. If they already offered, this says yes.
+      responses:
+        '200': { $ref: '#/components/responses/AddressStatus' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+    delete:
+      tags: [Addresses]
+      summary: Stop sharing addresses
+      operationId: stopAddressShare
+      description: Says no to their offer, takes back yours, or stops sharing.
+      responses:
+        '200': { $ref: '#/components/responses/AddressStatus' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '500': { $ref: '#/components/responses/ServerError' }
         '503': { $ref: '#/components/responses/NotConfigured' }
 
@@ -530,6 +872,11 @@ components:
       in: path
       required: true
       schema: { type: string }
+    SetID:
+      name: setID
+      in: path
+      required: true
+      schema: { type: string }
 
   requestBodies:
     UserIDBody:
@@ -543,6 +890,14 @@ components:
               userId: { type: string, example: test_user_003 }
 
   responses:
+    AddressStatus:
+      description: Your new status with them.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              addressStatus: { $ref: '#/components/schemas/AddressStatus' }
     FriendStatus:
       description: Your new status with them.
       content:
@@ -625,6 +980,7 @@ components:
         firstName: { type: string }
         lastName: { type: string }
         email: { type: string, format: email }
+        hasCar: { type: boolean, description: Whether they have a car. }
 
     FriendStatus:
       type: string
@@ -669,6 +1025,10 @@ components:
           type: array
           description: Everyone in the group, including the owner, sorted by name.
           items: { $ref: '#/components/schemas/PublicUser' }
+        schedule:
+          allOf:
+            - $ref: '#/components/schemas/GroupSchedule'
+          description: Left out until the owner sets one.
 
     Message:
       type: object
@@ -719,3 +1079,174 @@ components:
         busy:
           type: boolean
           description: False when the event is marked "Free" in Google Calendar.
+
+    Weekday:
+      type: string
+      description: A day of the week. Lists of days are always in this order.
+      enum: [mon, tue, wed, thu, fri, sat, sun]
+
+    ParkingDeck:
+      type: string
+      description: A campus parking deck.
+      enum:
+        - Central Deck
+        - Cone Deck 1
+        - Cone Deck 2
+        - East Deck 1
+        - East Deck 2
+        - East Deck 3
+        - North Deck
+        - Snyder Deck
+        - South Village Deck
+        - Union Deck
+
+    Clock:
+      type: string
+      description: A 24 hour time, like `08:30` or `17:00`.
+      pattern: '^\d{1,2}:\d{2}$'
+      example: '08:30'
+
+    PreferenceSetInput:
+      type: object
+      description: When you need to get to campus and leave on some days, and which decks work for you.
+      required: [days, arriveBy, arrivalDecks, leaveAt, departureDecks]
+      properties:
+        days:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/Weekday' }
+        arriveBy: { $ref: '#/components/schemas/Clock' }
+        arrivalDecks:
+          type: array
+          minItems: 1
+          description: Decks you're okay being dropped off at.
+          items: { $ref: '#/components/schemas/ParkingDeck' }
+        leaveAt:
+          allOf:
+            - $ref: '#/components/schemas/Clock'
+          description: When you're ready to leave campus.
+        departureDecks:
+          type: array
+          minItems: 1
+          description: Decks you're okay being picked up from.
+          items: { $ref: '#/components/schemas/ParkingDeck' }
+
+    PreferenceSet:
+      allOf:
+        - type: object
+          properties:
+            id: { type: string }
+        - $ref: '#/components/schemas/PreferenceSetInput'
+
+    GroupSchedule:
+      type: object
+      description: When a group rides. The owner drives.
+      required: [days, arriveBy, arrivalDeck, leaveAt, departureDeck, maxMembers, listed]
+      properties:
+        days:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/Weekday' }
+        arriveBy:
+          allOf:
+            - $ref: '#/components/schemas/Clock'
+          description: When the car gets to campus.
+        arrivalDeck:
+          allOf:
+            - $ref: '#/components/schemas/ParkingDeck'
+          description: Where the car parks in the morning.
+        leaveAt:
+          allOf:
+            - $ref: '#/components/schemas/Clock'
+          description: When the car leaves campus.
+        departureDeck:
+          allOf:
+            - $ref: '#/components/schemas/ParkingDeck'
+          description: Where riders meet the car to go home.
+        maxMembers:
+          type: integer
+          minimum: 2
+          maximum: 6
+          description: The most people the group can have, driver included.
+        listed:
+          type: boolean
+          description: Whether the group shows up on Find Ride.
+
+    GroupMatch:
+      type: object
+      description: One group on Find Ride. No names, just how many people are in it.
+      properties:
+        id: { type: string }
+        name: { type: string }
+        schedule: { $ref: '#/components/schemas/GroupSchedule' }
+        memberCount: { type: integer }
+        hasDriver:
+          type: boolean
+          description: Whether the owner has a car.
+        matchingDays:
+          type: array
+          description: The group's days that fit your preference sets.
+          items: { $ref: '#/components/schemas/Weekday' }
+        decksMatch:
+          type: boolean
+          description: Whether the group uses decks you picked.
+        minutesOff:
+          type: integer
+          description: How far the group's times are from yours, in minutes.
+        requested:
+          type: boolean
+          description: Whether you've already asked to join.
+        detourMinutes:
+          type: integer
+          multipleOf: 10
+          minimum: 10
+          description: About how far out of the driver's way you are, in minutes. Only there with a Google Maps key.
+
+    FindRideResult:
+      type: object
+      properties:
+        hasSchedule:
+          type: boolean
+          description: False if you haven't added a campus schedule yet.
+        matches:
+          type: array
+          items: { $ref: '#/components/schemas/GroupMatch' }
+
+    RoutePlan:
+      type: object
+      properties:
+        stops:
+          type: array
+          description: Riders in pickup order.
+          items:
+            type: object
+            properties:
+              userId: { type: string }
+              firstName: { type: string }
+        minutes:
+          type: integer
+          description: About how long the whole drive takes.
+
+    GroupMessage:
+      type: object
+      properties:
+        id: { type: string }
+        senderId: { type: string }
+        content: { type: string }
+        sentAt: { type: string, format: date-time }
+
+    AddressStatus:
+      type: string
+      description: '`none`, `shared`, `requested` (you offered), `incoming` (they offered) or `rider` (they ride in a group you drive, so you always see their address).'
+      enum: [none, shared, requested, incoming, rider]
+
+    AddressShares:
+      type: object
+      description: By user ID.
+      additionalProperties:
+        type: object
+        properties:
+          status: { $ref: '#/components/schemas/AddressStatus' }
+          homeAddress:
+            type: string
+            description: Only there when you're allowed to see it.

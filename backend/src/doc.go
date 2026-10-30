@@ -12,6 +12,9 @@
 //	handlers.go      profiles, messages, Google Calendar, and shared helpers
 //	friends.go       search, friend requests and friends
 //	groups.go        carpool groups
+//	schedules.go     people's and groups' schedules
+//	find_ride.go     Find Ride and asking to join a group
+//	group_extras.go  group chat, pickup order, and sharing home addresses
 //	route_finder.go  Google Maps helpers for matching riders to drivers
 //
 // Run it from the backend folder with:
