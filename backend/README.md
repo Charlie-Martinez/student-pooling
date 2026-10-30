@@ -114,6 +114,8 @@ See [How login works](#how-login-works) above.
 | GET    | `/users/me`                     | Get your own profile                                            |
 | PUT    | `/users/me`                     | Replace your own profile                                        |
 | GET    | `/users/me/calendars`           | Your Google calendars and their events (see [below](#google-calendar)) |
+| PUT    | `/users/me/push-tokens`         | Save this phone's Expo push token (see [below](#push-notifications)) |
+| DELETE | `/users/me/push-tokens?token=`  | Stop notifications to a phone, like when logging out            |
 | GET    | `/users/search?q=`              | Find people by name or email (see [Friends](#friends))          |
 | GET    | `/users/{userID}`               | Get one user (address only if you both agreed to share)         |
 | POST   | `/users`                        | Create your profile                                             |
@@ -282,6 +284,38 @@ they need them for pickups. Joining the group counts as agreeing.
 ```json
 { "test_user_002": { "status": "rider", "homeAddress": "1000 N Tryon St" }, "test_user_004": { "status": "incoming" } }
 ```
+
+### Push notifications
+
+The code is in `src/notifications.go`. Notifications go through
+[Expo's push service](https://docs.expo.dev/push-notifications/sending-notifications/),
+so we don't need our own Apple or Google accounts and the server needs no key.
+After login the app sends its Expo push token to `PUT /users/me/push-tokens`
+(`{"token": "ExponentPushToken[...]"}`), and it's saved at
+`pushTokens/{userID}/{hash of the token}`. Logging out deletes it, and so does
+Expo telling us the app was deleted.
+
+People get a notification when:
+
+- someone sends them a message, or sends one to a group chat they're in
+- someone sends them a friend request or accepts theirs
+- someone asks to join a group they own, or the owner lets them in
+
+Tapping one opens the chat, group or Friends tab. Sending happens in the
+background, so a slow or broken push never slows down or fails the request.
+
+Ride reminders aren't sent from here. The app schedules them on the phone
+(30 minutes before a group's arrive-by time and 15 before it leaves), so they
+work without the server or internet.
+
+To get push notifications on a phone:
+
+1. Run `npx eas init` once in `frontend/` (with the team's Expo account) so
+   `app.json` gets an EAS project ID. Without one the app just skips push.
+2. Use an iPhone with Expo Go, or a
+   [development build](https://docs.expo.dev/develop/development-builds/introduction/)
+   on Android. Expo Go on Android can't get push tokens anymore (since SDK 53),
+   but ride reminders still work there.
 
 ### Google Maps
 

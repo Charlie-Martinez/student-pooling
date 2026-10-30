@@ -15,6 +15,7 @@
 //	schedules.go     people's and groups' schedules
 //	find_ride.go     Find Ride and asking to join a group
 //	group_extras.go  group chat, pickup order, and sharing home addresses
+//	notifications.go push notifications through Expo
 //	route_finder.go  Google Maps helpers for matching riders to drivers
 //
 // Run it from the backend folder with:

@@ -312,6 +312,20 @@ func createMessageHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	notifyLater(func() ([]string, PushNotification) {
+		sender, _, _ := loadUser(message.SenderID)
+		title := sender.FirstName
+		if title == "" {
+			title = "New message"
+		}
+		return []string{message.ReceiverID}, PushNotification{
+			Title:  title,
+			Body:   message.Content,
+			URL:    chatURL(message.SenderID, strings.TrimSpace(sender.FirstName+" "+sender.LastName), false),
+			ChatID: message.SenderID,
+		}
+	})
+
 	writeJSON(w, http.StatusCreated, message)
 }
 

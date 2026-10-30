@@ -17,6 +17,7 @@ import { colors } from '@/constants/colors';
 import { type Group, type GroupMessage } from '@/lib/api';
 import { apiRequest, errorMessage } from '@/lib/api-request';
 import { auth } from '@/lib/firebase';
+import { setOpenChat } from '@/lib/notifications';
 import { formatMessageTime } from '@/lib/time';
 
 // How often to check for new messages while the chat is open. The API has no
@@ -68,6 +69,14 @@ export default function ChatScreen() {
       setLoading(false);
     }
   }, [messagesPath]);
+
+  // Don't pop up notifications for this chat while it's open.
+  useFocusEffect(
+    useCallback(() => {
+      setOpenChat(userId);
+      return () => setOpenChat(null);
+    }, [userId])
+  );
 
   // Load right away, then keep checking while this screen is open. Stops when
   // you leave the screen.

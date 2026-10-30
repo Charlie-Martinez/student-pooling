@@ -119,6 +119,23 @@ func sendGroupMessageHandler(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "Failed to send message")
 		return
 	}
+
+	// Everyone but the sender
+	notifyLater(func() ([]string, PushNotification) {
+		others := []string{}
+		for memberID := range group.MemberIDs {
+			if memberID != userID {
+				others = append(others, memberID)
+			}
+		}
+		return others, PushNotification{
+			Title:  group.Name,
+			Body:   firstNameOf(userID) + ": " + content,
+			URL:    chatURL(group.ID, group.Name, true),
+			ChatID: group.ID,
+		}
+	})
+
 	writeJSON(w, http.StatusCreated, message)
 }
 

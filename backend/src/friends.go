@@ -210,6 +210,7 @@ func sendFriendRequestHandler(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusInternalServerError, "Failed to add friend")
 			return
 		}
+		notifyFriendAccepted(userID, otherID)
 		writeJSON(w, http.StatusOK, map[string]string{"friendStatus": friendStatusFriends})
 		return
 	}
@@ -222,6 +223,14 @@ func sendFriendRequestHandler(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "Failed to send friend request")
 		return
 	}
+
+	notifyLater(func() ([]string, PushNotification) {
+		return []string{otherID}, PushNotification{
+			Title: "Friend request",
+			Body:  firstNameOf(userID) + " sent you a friend request.",
+			URL:   "/friends",
+		}
+	})
 
 	writeJSON(w, http.StatusOK, map[string]string{"friendStatus": friendStatusRequested})
 }
@@ -248,7 +257,19 @@ func acceptFriendRequestHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	notifyFriendAccepted(userID, otherID)
 	writeJSON(w, http.StatusOK, map[string]string{"friendStatus": friendStatusFriends})
+}
+
+// notifyFriendAccepted tells requesterID that userID said yes to their friend request.
+func notifyFriendAccepted(userID, requesterID string) {
+	notifyLater(func() ([]string, PushNotification) {
+		return []string{requesterID}, PushNotification{
+			Title: "New friend",
+			Body:  firstNameOf(userID) + " accepted your friend request.",
+			URL:   "/friends",
+		}
+	})
 }
 
 // deleteFriendRequestHandler declines a request from {userID} or cancels one

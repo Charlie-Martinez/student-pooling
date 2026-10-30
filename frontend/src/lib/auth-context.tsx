@@ -14,6 +14,7 @@ import {
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
 import { auth } from './firebase';
+import { forgetPushToken } from './notifications';
 
 /** What {@link useAuth} gives back. */
 type AuthState = {
@@ -58,6 +59,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function signOut() {
+    // Before logging out, while the server still knows who this is.
+    await forgetPushToken();
     await firebaseSignOut(auth);
   }
 
