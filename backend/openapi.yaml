@@ -1285,9 +1285,32 @@ components:
             properties:
               userId: { type: string }
               firstName: { type: string }
+              location:
+                description: Where they get picked up. Only for the driver.
+                allOf: [{ $ref: '#/components/schemas/LatLng' }]
         minutes:
           type: integer
           description: About how long the whole drive takes.
+        map:
+          type: object
+          description: |
+            For drawing the route. Only the driver (the owner) gets it, since
+            it shows where everyone lives, and only when Google sends a path.
+          properties:
+            path:
+              type: array
+              description: The road to drive, from the driver's home to campus.
+              items: { $ref: '#/components/schemas/LatLng' }
+            start:
+              description: The driver's home.
+              allOf: [{ $ref: '#/components/schemas/LatLng' }]
+            campus: { $ref: '#/components/schemas/LatLng' }
+
+    LatLng:
+      type: object
+      properties:
+        latitude: { type: number, example: 35.3076 }
+        longitude: { type: number, example: -80.7351 }
 
     GroupMessage:
       type: object

@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { RouteMap } from '@/components/route-map';
 import { clockToMinutes, formatClock, formatDays, minutesToClock } from '@/components/schedule';
 import { colors } from '@/constants/colors';
 import {
@@ -513,6 +514,10 @@ function PickupOrder({ group }: { group: Group }) {
           <Text style={styles.cardText}>
             {plan.stops.length + 1}. Campus, {group.schedule?.arrivalDeck}
           </Text>
+          <RouteMap plan={plan} />
+          {plan.map ? (
+            <Text style={styles.note}>Only you can see the map, since it shows where everyone lives.</Text>
+          ) : null}
         </>
       ) : null}
 

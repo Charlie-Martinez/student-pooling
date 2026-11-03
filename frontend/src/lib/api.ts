@@ -155,11 +155,30 @@ export type FindRideResult = {
   matches: GroupMatch[];
 };
 
-/** A group's pickup order, from `GET /groups/{groupId}/route`. Only first names, never addresses. */
+/** A spot on the map. Same shape react-native-maps uses. */
+export type LatLng = { latitude: number; longitude: number };
+
+/**
+ * A group's pickup order, from `GET /groups/{groupId}/route`. Riders only get
+ * first names, never addresses.
+ */
 export type RoutePlan = {
-  stops: { userId: string; firstName: string }[];
+  stops: {
+    userId: string;
+    firstName: string;
+    /** Where they get picked up. Only for the driver. */
+    location?: LatLng;
+  }[];
   /** How long the whole drive to campus takes. */
   minutes: number;
+  /** For drawing the route. Only the driver gets it, since it shows where everyone lives. */
+  map?: {
+    /** The road to drive, from the driver's home to campus. */
+    path: LatLng[];
+    /** The driver's home. */
+    start: LatLng;
+    campus: LatLng;
+  };
 };
 
 /** One group chat message, from `GET /groups/{groupId}/messages`. */

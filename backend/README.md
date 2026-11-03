@@ -353,6 +353,9 @@ key in `GOOGLE_MAPS_API_KEY`:
 
 - Pickup order (`GET /groups/{groupID}/route`): the quickest order for the
   driver to pick everyone up. Without a key the app says it isn't set up yet.
+  The driver (the owner) also gets a `map` with the road to drive and where
+  each stop is, which the app draws on the group screen. Riders don't, since
+  it would show them where everyone else lives.
 - Detour times on Find Ride: about how far out of the way the driver goes to
   get you. They're rounded up to the next 10 minutes so nobody can figure out
   where the driver lives.
