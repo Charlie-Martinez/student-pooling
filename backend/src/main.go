@@ -82,6 +82,9 @@ func main() {
 	api.HandleFunc("/messages", createMessageHandler).Methods("POST")
 	api.HandleFunc("/messages/{userA}/{userB}", getMessagesHandler).Methods("GET")
 
+	// New messages as they're sent, over a WebSocket (see live.go)
+	api.HandleFunc("/live", liveHandler).Methods("GET")
+
 	// Friends (see friends.go)
 	api.HandleFunc("/friends", getFriendsHandler).Methods("GET")
 	api.HandleFunc("/friends/{userID}", removeFriendHandler).Methods("DELETE")

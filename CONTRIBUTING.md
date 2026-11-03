@@ -15,8 +15,9 @@ If you changed an endpoint, also check the API description is still valid:
 npx @redocly/cli lint backend/openapi.yaml
 ```
 
-Two warnings are expected there: the server is `localhost` until we deploy,
-and `/health` has no error responses.
+Three warnings are expected there: the server is `localhost` until we deploy,
+`/health` has no error responses, and `/live` answers `101` (switching to a
+WebSocket) instead of a `2xx`.
 
 ## Documentation style
 

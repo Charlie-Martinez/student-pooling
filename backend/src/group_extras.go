@@ -119,6 +119,7 @@ func sendGroupMessageHandler(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "Failed to send message")
 		return
 	}
+	live.send(memberIDList(group), LiveEvent{Type: liveEventGroupMessage, GroupID: group.ID, Message: message})
 	writeJSON(w, http.StatusCreated, message)
 }
 

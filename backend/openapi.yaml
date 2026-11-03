@@ -380,6 +380,28 @@ paths:
         '500': { $ref: '#/components/responses/ServerError' }
         '503': { $ref: '#/components/responses/NotConfigured' }
 
+  /live:
+    get:
+      tags: [Messages]
+      summary: Live connection (WebSocket)
+      operationId: openLiveConnection
+      security: []
+      description: |
+        Opens a WebSocket that sends new messages as they're sent. WebSockets
+        can't send headers, so the login goes in the first message instead:
+        `{"authorization": "Bearer <token>"}` (or `"Dev <userID>"` in dev mode).
+        The server answers `{"type": "ready"}`, then sends a `LiveEvent` for
+        every message sent to or by you. A wrong login closes the connection
+        with code 4001.
+      responses:
+        '101':
+          description: Switched to a WebSocket. Events are `LiveEvent`s.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LiveEvent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+
   /friends:
     get:
       tags: [Friends]
@@ -1234,6 +1256,21 @@ components:
         senderId: { type: string }
         content: { type: string }
         sentAt: { type: string, format: date-time }
+
+    LiveEvent:
+      type: object
+      description: Something sent over `GET /live`. You get your own messages too.
+      required: [type]
+      properties:
+        type: { type: string, enum: [ready, message, groupMessage] }
+        groupId:
+          type: string
+          description: Only for `groupMessage`.
+        message:
+          description: A `Message` for `message`, a `GroupMessage` for `groupMessage`. Missing for `ready`.
+          anyOf:
+            - { $ref: '#/components/schemas/Message' }
+            - { $ref: '#/components/schemas/GroupMessage' }
 
     AddressStatus:
       type: string

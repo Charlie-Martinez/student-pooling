@@ -17,10 +17,11 @@ import { colors } from '@/constants/colors';
 import { type Group, type GroupMessage } from '@/lib/api';
 import { apiRequest, errorMessage } from '@/lib/api-request';
 import { auth } from '@/lib/firebase';
+import { useLiveConnected, useLiveEvent } from '@/lib/live';
 import { formatMessageTime } from '@/lib/time';
 
-// How often to check for new messages while the chat is open. The API has no
-// way to push new messages to the app, so we ask again every few seconds.
+// New messages normally come over the live connection (see lib/live.tsx).
+// While it's down, we check this often instead.
 const POLL_INTERVAL_MS = 5000;
 
 /**
@@ -69,8 +70,34 @@ export default function ChatScreen() {
     }
   }, [messagesPath]);
 
-  // Load right away, then keep checking while this screen is open. Stops when
-  // you leave the screen.
+  // Adds a message unless it's already there. Your own messages come back over
+  // the live connection too, sometimes before the send finishes.
+  const addMessage = useCallback((message: GroupMessage) => {
+    setMessages((current) =>
+      current.some((existing) => existing.id === message.id) ? current : [...current, message]
+    );
+  }, []);
+
+  useLiveEvent((event) => {
+    if (isGroup && event.type === 'groupMessage' && event.groupId === userId) {
+      addMessage(event.message);
+    }
+    if (!isGroup && event.type === 'message') {
+      const { senderId, receiverId } = event.message;
+      if (
+        (senderId === userId && receiverId === myId) ||
+        (senderId === myId && receiverId === userId)
+      ) {
+        addMessage(event.message);
+      }
+    }
+  });
+
+  const connected = useLiveConnected();
+
+  // Load right away, and again whenever the live connection comes back in
+  // case something was missed while it was down. Without it, keep checking
+  // while this screen is open. Stops when you leave the screen.
   useFocusEffect(
     useCallback(() => {
       if (isGroup) {
@@ -86,9 +113,12 @@ export default function ChatScreen() {
       }
 
       loadMessages();
+      if (connected) {
+        return;
+      }
       const timer = setInterval(loadMessages, POLL_INTERVAL_MS);
       return () => clearInterval(timer);
-    }, [isGroup, userId, loadMessages])
+    }, [isGroup, userId, loadMessages, connected])
   );
 
   async function handleSend() {
@@ -106,7 +136,7 @@ export default function ChatScreen() {
     setSendError('');
     try {
       const sent = await apiRequest<GroupMessage>(sendPath, { method: 'POST', body });
-      setMessages((current) => [...current, sent]);
+      addMessage(sent);
       setDraft('');
     } catch (err) {
       console.log('Failed to send message:', err);

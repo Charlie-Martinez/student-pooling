@@ -3,14 +3,21 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 
 import { AuthProvider, useAuth } from '@/lib/auth-context';
+import { LiveProvider } from '@/lib/live';
 
 SplashScreen.preventAutoHideAsync();
 
-/** The whole app. Tracks the Firebase login for every screen (see AuthProvider). */
+/**
+ * The whole app. Tracks the Firebase login for every screen (see
+ * AuthProvider) and keeps the live connection open while logged in (see
+ * LiveProvider).
+ */
 export default function RootLayout() {
   return (
     <AuthProvider>
-      <RootStack />
+      <LiveProvider>
+        <RootStack />
+      </LiveProvider>
     </AuthProvider>
   );
 }
