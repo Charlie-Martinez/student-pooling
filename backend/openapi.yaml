@@ -45,6 +45,8 @@ tags:
     description: Sharing home addresses once both people agree (group_extras.go).
   - name: Calendar
     description: Reading someone's Google Calendar live (handlers.go).
+  - name: Notifications
+    description: Where to send someone's push notifications (notifications.go).
 
 paths:
   /health:
@@ -263,6 +265,44 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/FindRideResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+
+  /users/me/push-tokens:
+    put:
+      tags: [Notifications]
+      summary: Save this phone's push token
+      operationId: savePushToken
+      description: |
+        Saves an Expo push token so the signed in person gets notifications on
+        this phone (new messages, friend requests, requests to join their
+        groups). Saving the same token again does nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string, example: 'ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]' }
+      responses:
+        '204': { description: Saved. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/ServerError' }
+        '503': { $ref: '#/components/responses/NotConfigured' }
+    delete:
+      tags: [Notifications]
+      summary: Stop notifications to a phone
+      operationId: deletePushToken
+      description: For logging out. Answers 204 even if the token wasn't saved.
+      parameters:
+        - { name: token, in: query, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Removed. }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '500': { $ref: '#/components/responses/ServerError' }

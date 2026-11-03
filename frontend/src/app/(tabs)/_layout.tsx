@@ -4,6 +4,8 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { CreateProfile } from '@/components/create-profile';
 import { colors } from '@/constants/colors';
+import { useNotifications } from '@/lib/notifications';
+import { useGroups } from '@/lib/use-groups';
 import { UserProvider, useUser } from '@/lib/user-context';
 
 /**
@@ -37,6 +39,15 @@ function UserTabs() {
   if (needsProfile) {
     return <CreateProfile />;
   }
+
+  return <Notified />;
+}
+
+// Notifications start once someone has a profile, so the server has somewhere
+// to send them. Ride reminders follow the groups you're in.
+function Notified() {
+  const { groups } = useGroups();
+  useNotifications(groups);
 
   return (
     <Tabs

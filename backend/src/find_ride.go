@@ -308,6 +308,15 @@ func askToJoinGroupHandler(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "Failed to ask to join")
 		return
 	}
+
+	notifyLater(func() ([]string, PushNotification) {
+		return []string{group.OwnerID}, PushNotification{
+			Title: group.Name,
+			Body:  firstNameOf(userID) + " asked to join your group.",
+			URL:   "/group/" + group.ID,
+		}
+	})
+
 	writeJSON(w, http.StatusOK, map[string]bool{"requested": true})
 }
 
@@ -371,6 +380,14 @@ func acceptJoinRequestHandler(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "Failed to add to group")
 		return
 	}
+
+	notifyLater(func() ([]string, PushNotification) {
+		return []string{requesterID}, PushNotification{
+			Title: group.Name,
+			Body:  "You're in! " + firstNameOf(userID) + " let you into the group.",
+			URL:   "/group/" + group.ID,
+		}
+	})
 
 	group.MemberIDs[requesterID] = true
 	writeGroup(w, http.StatusOK, group)

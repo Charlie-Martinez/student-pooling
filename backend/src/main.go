@@ -74,6 +74,9 @@ func main() {
 
 	api.HandleFunc("/users/me", updateUserHandler).Methods("PUT")
 	api.HandleFunc("/users/me/calendars", getMyCalendarsHandler).Methods("GET")
+	// Push notifications (see notifications.go)
+	api.HandleFunc("/users/me/push-tokens", savePushTokenHandler).Methods("PUT")
+	api.HandleFunc("/users/me/push-tokens", deletePushTokenHandler).Methods("DELETE")
 	// Same as "/users/me": "/users/search" has to come before "/users/{userID}".
 	api.HandleFunc("/users/search", searchUsersHandler).Methods("GET")
 	api.HandleFunc("/users/{userID}", getUserHandler).Methods("GET")

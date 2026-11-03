@@ -18,6 +18,7 @@ import { type Group, type GroupMessage } from '@/lib/api';
 import { apiRequest, errorMessage } from '@/lib/api-request';
 import { auth } from '@/lib/firebase';
 import { useLiveConnected, useLiveEvent } from '@/lib/live';
+import { setOpenChat } from '@/lib/notifications';
 import { formatMessageTime } from '@/lib/time';
 
 // New messages normally come over the live connection (see lib/live.tsx).
@@ -94,6 +95,14 @@ export default function ChatScreen() {
   });
 
   const connected = useLiveConnected();
+
+  // Don't pop up notifications for this chat while it's open.
+  useFocusEffect(
+    useCallback(() => {
+      setOpenChat(userId);
+      return () => setOpenChat(null);
+    }, [userId])
+  );
 
   // Load right away, and again whenever the live connection comes back in
   // case something was missed while it was down. Without it, keep checking
