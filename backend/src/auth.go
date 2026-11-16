@@ -60,18 +60,12 @@ func checkAuthorization(header string) (string, string, error) {
 	}
 	idToken := strings.TrimPrefix(header, "Bearer ")
 
-	// Now we need to ask Firebase whether the token is real and not expired (tokens
-	// last about an hour).
-	token, err := authClient.VerifyIDToken(ctx, idToken)
+	// Now we need to ask Firebase whether the token is real and not expired
+	token, err := authClient.VerifyIDToken(ctx, idToken) //< Tokens last 1hr!
 	if err != nil {
 		return "", "", errors.New("login token is invalid or expired")
 	}
 
-	// Now we have to read facts from the token to decide if this person is allowed in.
-	// Each fact in a token is called a "claim". Firebase puts the user ID in
-	// token.UID and the other facts in token.Claims which is a lookup table of
-	// name -> value.
-	//
 	// If the email is missing we get "" and the check below fails.
 	email, _ := token.Claims["email"].(string)
 
