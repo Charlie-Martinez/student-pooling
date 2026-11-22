@@ -62,7 +62,6 @@ func main() {
 	}
 
 	router := mux.NewRouter()
-	router.Use(addCORS)
 	api := router.PathPrefix("/api").Subrouter()
 
 	api.HandleFunc("/health", healthHandler).Methods("GET")
@@ -134,7 +133,9 @@ func main() {
 	}
 
 	fmt.Printf("Server is running on port %s...\n", port)
-	log.Fatal(http.ListenAndServe(":"+port, router))
+	// addCORS wraps the router instead of going through router.Use, because mux
+	// only runs Use middleware on matched routes and no route matches OPTIONS
+	log.Fatal(http.ListenAndServe(":"+port, addCORS(router)))
 }
 
 // initFirebase connects to Firebase with the service account file and sets
