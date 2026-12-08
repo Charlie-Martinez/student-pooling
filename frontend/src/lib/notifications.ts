@@ -7,9 +7,13 @@
 //   push notifications in SDK 53.
 // Without them, registering just logs why and ride reminders still work.
 //
+// People can turn all of this off with the switch on the Profile screen. The
+// choice is saved on the phone, not on the server, so it's per phone.
+//
 // Does not: decide who gets notified. That's the server (backend/src/notifications.go).
 // The web version is notifications.web.ts, which does nothing.
 
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
@@ -37,6 +41,62 @@ let savedPushToken: string | null = null;
 // The person or group whose chat is open, so their messages don't pop up on
 // top of it.
 let openChatId: string | null = null;
+
+// Where the on/off setting is saved on the phone. Holds "false" when
+// notifications are off. Anything else, including nothing saved, means on.
+const NOTIFICATIONS_ENABLED_KEY = 'notificationsEnabled';
+
+// The groups useNotifications last saw, so turning notifications back on from
+// the Profile screen can schedule ride reminders without loading them again.
+let currentGroups: Group[] = [];
+
+/**
+ * Whether notifications are turned on for this phone. On unless someone
+ * turned them off on the Profile screen.
+ */
+export async function getNotificationsEnabled() {
+  try {
+    return (await AsyncStorage.getItem(NOTIFICATIONS_ENABLED_KEY)) !== 'false';
+  } catch (err) {
+    console.log('Failed to read the notifications setting:', err);
+    return true;
+  }
+}
+
+/**
+ * Whether the phone's own settings block notifications for this app, so the
+ * switch on the Profile screen can't turn them on. Only true once the person
+ * said no and the app can't ask again.
+ */
+export async function arePhoneNotificationsBlocked() {
+  try {
+    const permission = await Notifications.getPermissionsAsync();
+    return !permission.granted && !permission.canAskAgain;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Turns notifications on or off for this phone and remembers the choice.
+ *
+ * Off tells the server to stop sending push notifications here and cancels
+ * ride reminders. On asks for permission if needed, sends the push token
+ * again, and schedules ride reminders for your groups.
+ */
+export async function setNotificationsEnabled(enabled: boolean) {
+  await AsyncStorage.setItem(NOTIFICATIONS_ENABLED_KEY, enabled ? 'true' : 'false');
+
+  if (enabled) {
+    await registerForPushNotifications();
+    await scheduleRideReminders(currentGroups);
+  } else {
+    await forgetPushToken();
+    // forgetPushToken skips this when the phone never got a push token (like
+    // in Expo Go on Android), so cancel the reminders here too.
+    await cancelRideReminders().catch(() => {});
+  }
+}
 
 Notifications.setNotificationHandler({
   handleNotification: async (notification) => {
@@ -92,6 +152,7 @@ export function useNotifications(groups: Group[]) {
     groups.map((group) => [group.id, group.name, group.schedule?.days, group.schedule?.arriveBy, group.schedule?.leaveAt])
   );
   useEffect(() => {
+    currentGroups = groups;
     scheduleRideReminders(groups).catch((err) => console.log('Failed to schedule ride reminders:', err));
     // groups is read through scheduleKey, which changes whenever it matters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -117,8 +178,13 @@ export async function forgetPushToken() {
 }
 
 // Asks permission and gives the server this phone's push token. Logs and
-// gives up if anything's missing, since the app works without it.
+// gives up if anything's missing, since the app works without it. Does
+// nothing if notifications are turned off on the Profile screen.
 async function registerForPushNotifications() {
+  if (!(await getNotificationsEnabled())) {
+    return;
+  }
+
   try {
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync('default', {
@@ -153,7 +219,12 @@ async function registerForPushNotifications() {
 }
 
 // Replaces every ride reminder with one per group, per day it rides, each way.
+// Does nothing if notifications are turned off on the Profile screen.
 async function scheduleRideReminders(groups: Group[]) {
+  if (!(await getNotificationsEnabled())) {
+    return;
+  }
+
   // Reminders need permission too, but asking is registerForPushNotifications' job.
   if (!(await Notifications.getPermissionsAsync()).granted) {
     return;

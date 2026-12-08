@@ -241,18 +241,20 @@ the API description (`backend/openapi.yaml`) up to date.
     and Distance Matrix APIs can't be turned on for new projects anymore).
     The key goes in `backend/.env` (see
     [Google Maps](backend/README.md#google-maps)).
+  - Instant messages over a live connection. The chat screen only falls back
+    to checking every 5 seconds while that connection is down.
+  - Notifications: push notifications for messages, friend requests and
+    requests to join, plus ride reminders the phone schedules itself (see
+    [Push notifications](backend/README.md#push-notifications)). Push needs
+    `npx eas init` first.
+  - A switch on the profile screen to turn notifications off on that phone.
+  - The driver sees their pickup route on a map on the group screen.
 - **In progress:**
   - Pickup order on the group screen and detour times on Find Ride. These
     work with a key in `backend/.env`, but still need more testing with real
     addresses. The latest fix handles a group with only one rider.
-  - New messages show up by checking every 5 seconds while a chat is open,
-    not instantly.
   - "Sign in with Google" is hidden for now (commented out on the login and
     sign up screens) until it's finished. It needs OAuth client IDs from
     Google Cloud. Google sign in is also what will let the app read people's
     Google Calendars, which the backend's `GET /api/users/me/calendars`
     endpoint is ready for.
-- **To Do:**
-  - Notifications (new messages, join requests, ride reminders)
-  - Instant messages instead of checking every 5 seconds
-  - Show the route on a map, not just the pickup order

@@ -337,6 +337,11 @@ Ride reminders aren't sent from here. The app schedules them on the phone
 (30 minutes before a group's arrive-by time and 15 before it leaves), so they
 work without the server or internet.
 
+People can turn notifications off with the switch on the profile screen. That
+deletes the phone's push token here (the same as logging out) and cancels its
+ride reminders. Turning them back on sends the token again. The setting is
+saved on the phone, so it's per phone, not per account.
+
 To get push notifications on a phone:
 
 1. Run `npx eas init` once in `frontend/` (with the team's Expo account) so

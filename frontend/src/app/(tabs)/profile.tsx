@@ -1,9 +1,10 @@
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -20,11 +21,17 @@ import { type PreferenceSet, type User } from '@/lib/api';
 import { apiRequest } from '@/lib/api-request';
 import { useAuth } from '@/lib/auth-context';
 import { confirmAction } from '@/lib/confirm';
+import {
+  arePhoneNotificationsBlocked,
+  getNotificationsEnabled,
+  setNotificationsEnabled,
+} from '@/lib/notifications';
 import { useUser } from '@/lib/user-context';
 
 /**
  * Not in the tab bar. Opened by tapping your initial at the top of Home.
- * Shows your details, your campus schedules, and log out.
+ * Shows your details, your campus schedules, the notifications switch, and
+ * log out.
  */
 export default function ProfileScreen() {
   const { user, loading, error } = useUser();
@@ -112,6 +119,9 @@ export default function ProfileScreen() {
           )}
 
           <CampusSchedule />
+
+          {/* The web version doesn't get notifications, so there's nothing to turn off. */}
+          {Platform.OS !== 'web' ? <NotificationSettings /> : null}
 
           <LogOutButton />
         </ScrollView>
@@ -320,6 +330,71 @@ function CampusSchedule() {
           <Text style={styles.outlineButtonText}>Add days</Text>
         </Pressable>
       ) : null}
+    </View>
+  );
+}
+
+// --- Notifications ---
+
+// One switch for every notification on this phone: messages, friend and join
+// requests, and ride reminders. The work is in lib/notifications.ts.
+function NotificationSettings() {
+  // null until the saved setting loads, so the switch doesn't flash on then off.
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [blocked, setBlocked] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    getNotificationsEnabled().then(setEnabled);
+    arePhoneNotificationsBlocked().then(setBlocked);
+  }, []);
+
+  async function toggle(value: boolean) {
+    setEnabled(value);
+    setSaving(true);
+    setError('');
+    try {
+      await setNotificationsEnabled(value);
+      // Turning them on can show the phone's permission prompt, so check again.
+      setBlocked(await arePhoneNotificationsBlocked());
+    } catch (err) {
+      console.log('Failed to change notifications:', err);
+      setEnabled(!value);
+      setError("Couldn't change your notifications. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <View style={styles.section}>
+      <Text style={styles.sectionTitle}>Notifications</Text>
+      <View style={styles.card}>
+        <View style={styles.cardTop}>
+          <View style={styles.grow}>
+            <Text style={styles.value}>Notifications</Text>
+            <Text style={styles.label}>Messages, friend and join requests, and ride reminders</Text>
+          </View>
+          {enabled === null ? (
+            <ActivityIndicator color={colors.green} />
+          ) : (
+            <Switch
+              value={enabled}
+              onValueChange={toggle}
+              disabled={saving}
+              trackColor={{ false: colors.border, true: colors.green }}
+              thumbColor={colors.white}
+            />
+          )}
+        </View>
+        {enabled && blocked ? (
+          <Text style={styles.label}>
+            Notifications are blocked in your phone&apos;s settings. Allow them there to get them.
+          </Text>
+        ) : null}
+      </View>
+      {error !== '' ? <Text style={styles.errorText}>{error}</Text> : null}
     </View>
   );
 }
