@@ -1,0 +1,9 @@
+# Copy this to .env and fill it in. .env is gitignored so keys stay off GitHub.
+# Anything set in the terminal wins over this file.
+
+# Google Maps key with the Routes API turned on. Needed for pickup order and
+# Find Ride detour times. See "Google Maps" in README.md.
+GOOGLE_MAPS_API_KEY="WmOiR6J5Rf1AAD-CZkDcxq3FItU="
+
+# true makes the server require real logins (same as `make run-prod`).
+# REQUIRE_LOGIN=true
