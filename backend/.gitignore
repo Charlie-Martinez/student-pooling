@@ -6,3 +6,4 @@ firedb_config.json
 *firebase-adminsdk*.json
 # Local settings and secrets like the Google Maps key (see .env.example)
 .env
+env
