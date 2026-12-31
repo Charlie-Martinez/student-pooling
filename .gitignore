@@ -4,3 +4,18 @@ api-docs.html
 # Built programs, like from `go build` on Windows. Build them yourself instead.
 *.exe
 .vscode
+# Firebase service-account credentials. These carry a private key granting full
+# administrative access to the project, bypassing all security rules.
+# backend/.gitignore already covers backend/, but the key was originally
+# committed at the repository root in September 2026, where nothing matched it.
+# These patterns close that gap. (The *web* config in
+# frontend/src/lib/firebase-config.ts is public by design and is not a secret.)
+/firedb_config.json
+/config.json
+*firebase-adminsdk*.json
+
+# Compiled Go binaries with no file extension, which *.exe above does not catch.
+# Earlier builds of these were committed and accounted for ~370 MB of history.
+/Student_Pooling
+/scripts/scripts
+/scripts/seed_users

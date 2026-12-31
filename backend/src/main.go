@@ -17,7 +17,10 @@ import (
 )
 
 // defaultFirebaseConfigFile is the service account file used when
-// FIREBASE_SERVICE_ACCOUNT_FILE isn't set. Get it from the team Discord.
+// FIREBASE_SERVICE_ACCOUNT_FILE isn't set. It is deliberately not in the
+// repository: it holds a private key with full admin access to the project.
+// Create a Firebase project and download a key from Project settings >
+// Service accounts.
 const defaultFirebaseConfigFile = "firedb_config.json"
 
 // defaultFirebaseDBURL is the test project's database, used when

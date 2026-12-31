@@ -1,7 +1,7 @@
 # Student-Pooling
 
-A carpooling Mobile App for University Students
-Early development.
+A carpooling mobile app for university students, built as a senior software
+development capstone at UNC Charlotte between August and December 2026.
 
 **Stack:** Go + Firebase + React Native (Expo)
 
@@ -11,7 +11,10 @@ Early development.
 
 - Go 1.26+
 - Node.js
-- Firebase service account JSON (`firedb_config.json`, look in the discord server for the updated file) in `Student_Pooling/backend/`
+- A Firebase service account key at `backend/firedb_config.json`. This is not
+  in the repository and never should be: it carries a private key with full
+  administrative access to the project. Create your own Firebase project and
+  download a key from Project settings > Service accounts.
 - A Google Maps key in `Student_Pooling/backend/.env` (optional, only for
   pickup order and detour times; copy `backend/.env.example` to start)
 - GNU Make 4.4.1
@@ -26,8 +29,8 @@ Early development.
 1. Run the following commands
 
 ```bash
-git clone https://github.com/Software-Development-Capstone/Student_Pooling.git
-cd Student_Pooling
+git clone https://github.com/Charlie-Martinez/student-pooling.git
+cd student-pooling
 ```
 
 2. Then from the Student_Pooling root directory run
@@ -258,3 +261,24 @@ the API description (`backend/openapi.yaml`) up to date.
     Google Cloud. Google sign in is also what will let the app read people's
     Google Calendars, which the backend's `GET /api/users/me/calendars`
     endpoint is ready for.
+
+## About this repository
+
+Student Pooling was built by five students as a senior software development
+capstone at UNC Charlotte. This is a published copy of the team's repository
+with the commit history preserved, so contributions remain attributable to the
+people who made them.
+
+| Contributor | Commits |
+| --- | --- |
+| Lewis Price | 63 |
+| Charlie Martinez | 48 |
+| Rahul Krishnappan | 8 |
+| Luke Alconaba | 2 |
+| carter1601 | 1 |
+
+My own work was largely authentication and authorisation -- Firebase login for
+web and phone, requiring a login token across the API, and scoping reads so a
+user can only see their own profile and conversations -- along with the
+schedules, Find Ride, group chat and address-sharing features across both the
+Go backend and the React Native client, and the seed-data scripts.
